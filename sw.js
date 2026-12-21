@@ -1,6 +1,11 @@
-const CACHE = "food-tracker-v2";
+const CACHE = "food-tracker-v3";
 const ASSETS = [
   "./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png",
+  "./vendor/chart.umd.min.js", "./vendor/html5-qrcode.min.js", "./vendor/jspdf.umd.min.js"
+];
+// Paths that rarely change — safe to serve cache-first for speed.
+const STATIC_ASSETS = [
+  "./manifest.json", "./icon-192.png", "./icon-512.png",
   "./vendor/chart.umd.min.js", "./vendor/html5-qrcode.min.js", "./vendor/jspdf.umd.min.js"
 ];
 
@@ -18,14 +23,37 @@ self.addEventListener("activate", (e) => {
   self.clients.claim();
 });
 
-// Cache-first for the app shell, network-first for everything else (food lookups etc.)
+// The app shell (index.html, this file, the manifest's own page) is network-first:
+// whenever the phone is online it always fetches the latest version from GitHub Pages
+// and refreshes the cache, falling back to the cached copy only when offline. This
+// means a new deploy shows up the next time the app is opened, with no need to clear
+// the app's storage. The heavier static files (vendor libraries, icons) rarely change,
+// so those stay cache-first for speed, and still get refreshed in the background.
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (url.origin === self.location.origin) {
+  if (url.origin !== self.location.origin) return;
+
+  const isStatic = STATIC_ASSETS.some((a) => url.pathname.endsWith(a.replace("./", "/")));
+
+  if (isStatic) {
     e.respondWith(
-      caches.match(e.request).then((cached) => cached || fetch(e.request))
+      caches.match(e.request).then((cached) => {
+        const fetchPromise = fetch(e.request).then((res) => {
+          caches.open(CACHE).then((c) => c.put(e.request, res.clone()));
+          return res;
+        }).catch(() => cached);
+        return cached || fetchPromise;
+      })
     );
+    return;
   }
+
+  e.respondWith(
+    fetch(e.request).then((res) => {
+      caches.open(CACHE).then((c) => c.put(e.request, res.clone()));
+      return res;
+    }).catch(() => caches.match(e.request))
+  );
 });
 
 // Best-effort reminder notifications. Reliability depends on Android/Chrome's
