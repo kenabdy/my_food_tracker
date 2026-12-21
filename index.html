@@ -404,7 +404,7 @@ document.querySelectorAll('[data-goto]').forEach(el=>{
   scrollArea.addEventListener('touchstart', (e)=>{
     if(e.touches.length !== 1){ skip = true; return; }
     const t = e.target;
-    skip = !!(t.closest && t.closest('input, textarea, select, #reader, canvas'));
+    skip = !!(t.closest && t.closest('input, textarea, select, #reader'));
     startX = e.touches[0].clientX;
     startY = e.touches[0].clientY;
     startTime = Date.now();
