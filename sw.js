@@ -65,14 +65,44 @@ self.addEventListener("periodicsync", (e) => {
   }
 });
 
+// Reads the morning/evening times the user actually set (saved by index.html into
+// IndexedDB, since this service worker has no access to localStorage). Falls back to
+// 08:00/19:00 only if nothing has been saved yet.
+function reminderDbGetTimes() {
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open("food-tracker-reminders", 1);
+      req.onupgradeneeded = () => { req.result.createObjectStore("settings"); };
+      req.onsuccess = () => {
+        const db = req.result;
+        const tx = db.transaction("settings", "readonly");
+        const getReq = tx.objectStore("settings").get("times");
+        getReq.onsuccess = () => resolve(getReq.result || { morning: "08:00", evening: "19:00" });
+        getReq.onerror = () => resolve({ morning: "08:00", evening: "19:00" });
+      };
+      req.onerror = () => resolve({ morning: "08:00", evening: "19:00" });
+    } catch (e) {
+      resolve({ morning: "08:00", evening: "19:00" });
+    }
+  });
+}
+
 async function checkReminders() {
   try {
     const clientsList = await self.clients.matchAll();
     if (clientsList.length > 0) return; // app is open, let the page handle it
     // No open window — try a notification if permission already granted.
+    const times = await reminderDbGetTimes();
     const now = new Date();
     const h = now.getHours();
-    if (h === 8 || h === 19) {
+    // periodicsync fires opportunistically (whenever the browser/OS decides, not
+    // necessarily on the minute), so this matches on the hour of each saved time
+    // rather than an exact minute — the closest a background check can realistically do.
+    const matchesHour = (t) => {
+      const parts = (t || "").split(":");
+      return parseInt(parts[0], 10) === h;
+    };
+    if (matchesHour(times.morning) || matchesHour(times.evening)) {
       self.registration.showNotification("Food Tracker", {
         body: "Quick reminder to log your meals, water or weight today.",
         icon: "icon-192.png",
