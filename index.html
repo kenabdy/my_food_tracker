@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Food & Health Tracker</title>
+<meta name="theme-color" content="#14877d" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icon-192.png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{
+  --bg:#0f1715; --surface:#16211e; --surface2:#1c2b27; --border:#283a35;
+  --text:#eef5f2; --text-dim:#9fb3ac;
+  --teal:#2bc4b4; --coral:#ff8a65; --amber:#ffcc66; --slate:#8aa6e0; --purple:#c792ea; --sky:#67c9e8;
+  --good:#52c47a; --warn:#ffcc66; --critical:#ff6b6b;
+  --radius:16px;
+  font-size:16px;
+}
+*{box-sizing:border-box;}
+html,body{height:100%;}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font-family:'Poppins',-apple-system,Roboto,Arial,sans-serif;
+  padding-bottom:76px;
+  -webkit-tap-highlight-color:transparent;
+}
+h1,h2,h3{font-weight:600; margin:0 0 8px;}
+a{color:var(--teal);}
+button{font-family:inherit;}
+.container{max-width:480px; margin:0 auto; padding:16px;}
+.card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:14px;}
+.row{display:flex; gap:10px; align-items:center;}
+.row.wrap{flex-wrap:wrap;}
+.space-between{justify-content:space-between;}
+.muted{color:var(--text-dim); font-size:.85rem;}
+.big-number{font-size:2rem; font-weight:700; font-variant-numeric:tabular-nums;}
+.pill{display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; font-size:.78rem; font-weight:600;}
+.pill.good{background:rgba(82,196,122,.18); color:var(--good);}
+.pill.warn{background:rgba(255,204,102,.18); color:var(--warn);}
+input,select,textarea{
+  width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--border);
+  background:var(--surface2); color:var(--text); font-size:1rem; font-family:inherit;
+}
+label{font-size:.82rem; color:var(--text-dim); display:block; margin-bottom:4px;}
+.field{margin-bottom:12px;}
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:8px;
+  padding:12px 16px; border-radius:12px; border:none; font-weight:600; font-size:.95rem;
+  cursor:pointer; background:var(--teal); color:#07201c;
+}
+.btn.secondary{background:var(--surface2); color:var(--text); border:1px solid var(--border);}
+.btn.block{width:100%;}
+.btn.ghost{background:transparent; color:var(--teal); border:1px solid var(--teal);}
+.btn.danger{background:rgba(255,107,107,.15); color:var(--critical); border:1px solid rgba(255,107,107,.4);}
+.list-item{display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--border);}
+.list-item:last-child{border-bottom:none;}
+.chip-row{display:flex; gap:8px; flex-wrap:wrap;}
+.chip{padding:8px 14px; border-radius:999px; background:var(--surface2); border:1px solid var(--border); font-size:.85rem; cursor:pointer;}
+.chip.active{background:var(--teal); color:#07201c; border-color:var(--teal);}
+header.topbar{
+  position:sticky; top:0; z-index:5; background:rgba(15,23,21,.92); backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--border);
+}
+header.topbar .inner{max-width:480px; margin:0 auto; padding:14px 16px; display:flex; align-items:center; gap:10px;}
+header.topbar img{width:30px; height:30px; border-radius:8px;}
+nav.tabbar{
+  position:fixed; bottom:0; left:0; right:0; z-index:6; background:var(--surface);
+  border-top:1px solid var(--border); padding:6px env(safe-area-inset-right) calc(6px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
+}
+nav.tabbar .inner{max-width:480px; margin:0 auto; display:flex; overflow-x:auto; gap:4px;}
+nav.tabbar button{
+  flex:1 0 auto; min-width:64px; background:none; border:none; color:var(--text-dim);
+  font-size:.68rem; padding:6px 4px; border-radius:10px; display:flex; flex-direction:column; align-items:center; gap:3px;
+}
+nav.tabbar button.active{color:var(--teal);}
+nav.tabbar .ic{font-size:1.2rem;}
+.view{display:none;}
+.view.active{display:block;}
+.banner{
+  background:linear-gradient(135deg, rgba(255,204,102,.16), rgba(255,138,101,.12));
+  border:1px solid rgba(255,204,102,.35); border-radius:var(--radius); padding:14px 16px; margin-bottom:14px;
+  display:flex; justify-content:space-between; align-items:center; gap:10px;
+}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+.scan-box{position:relative; border-radius:var(--radius); overflow:hidden; border:1px solid var(--border);}
+#reader{width:100%;}
+.result-item{background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:8px;}
+.search-hits{max-height:300px; overflow-y:auto;}
+.kj{font-variant-numeric:tabular-nums;}
+.section-title{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;}
+.toast{
+  position:fixed; bottom:84px; left:50%; transform:translateX(-50%); background:var(--teal); color:#07201c;
+  padding:10px 18px; border-radius:999px; font-weight:600; font-size:.9rem; z-index:20; box-shadow:0 8px 24px rgba(0,0,0,.35);
+  opacity:0; pointer-events:none; transition:opacity .25s, transform .25s;
+}
+.toast.show{opacity:1; transform:translateX(-50%) translateY(-6px);}
+canvas{max-width:100%;}
+.ref-block{margin-bottom:18px;}
+.ref-block h3{color:var(--teal);}
+.source-note{font-size:.75rem; color:var(--text-dim); margin-top:6px;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important; transition:none!important;}}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="inner">
+    <img src="icon-192.png" alt="" />
+    <div>
+      <div style="font-weight:700;">Food &amp; Health Tracker</div>
+      <div class="muted" style="font-size:.72rem;">Private, local, just for you</div>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- DASHBOARD -->
+  <section id="view-dashboard" class="view active">
+    <div id="dashboard-banner"></div>
+
+    <div class="card">
+      <div class="section-title"><h2>Today</h2><span class="muted" id="today-date"></span></div>
+      <div class="row space-between">
+        <div>
+          <div class="muted">Kilojoules</div>
+          <div class="big-number"><span id="today-kj">0</span> kJ</div>
+          <div class="muted"><span id="today-kcal">0</span> kcal</div>
+        </div>
+        <div style="width:140px;"><canvas id="chart-macros-today"></canvas></div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="muted">Water today</div>
+        <div class="big-number"><span id="today-water">0</span> <span style="font-size:1rem;">mL</span></div>
+      </div>
+      <div class="card">
+        <div class="muted">Latest weight</div>
+        <div class="big-number"><span id="today-weight">–</span> <span style="font-size:1rem;">kg</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><h3>Last 7 days — kilojoules</h3></div>
+      <canvas id="chart-kj-week" height="160"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><h3>Today's activity</h3></div>
+      <div id="today-activity" class="muted">Nothing logged yet.</div>
+    </div>
+  </section>
+
+  <!-- ADD FOOD -->
+  <section id="view-food" class="view">
+    <h2>Add food</h2>
+    <div class="chip-row" style="margin-bottom:14px;">
+      <button class="chip active" data-foodtab="search">Search</button>
+      <button class="chip" data-foodtab="scan">Scan barcode</button>
+      <button class="chip" data-foodtab="manual">Not found / manual</button>
+    </div>
+
+    <div id="food-search" class="food-panel">
+      <div class="field"><input id="food-search-input" placeholder="e.g. rolled oats, chicken breast" /></div>
+      <button class="btn block" id="food-search-btn">Search</button>
+      <div class="search-hits" id="food-search-results" style="margin-top:12px;"></div>
+    </div>
+
+    <div id="food-scan" class="food-panel" style="display:none;">
+      <div class="scan-box"><div id="reader"></div></div>
+      <p class="muted">Point your camera at a barcode. Needs camera permission and only works once this page is hosted on its own https:// address (not inside Claude).</p>
+      <div id="scan-result"></div>
+    </div>
+
+    <div id="food-manual" class="food-panel" style="display:none;">
+      <p class="muted">Couldn't find it in the database? Type the ingredients below (one per line, e.g. "2 eggs", "1 cup rice") and each one will be looked up and added together. Or, if you already know the kilojoules, just enter it directly at the bottom.</p>
+      <div class="field"><label>Dish/meal name</label><input id="manual-name" placeholder="e.g. Sunday roast" /></div>
+      <div class="field"><label>Ingredients (one per line)</label><textarea id="manual-ingredients" rows="4" placeholder="2 eggs&#10;1 cup rice&#10;1 tbsp olive oil"></textarea></div>
+      <button class="btn secondary block" id="manual-estimate-btn">Look up and add these up</button>
+      <div id="manual-estimate-result" style="margin-top:12px;"></div>
+      <hr style="border-color:var(--border); margin:18px 0;" />
+      <div class="field"><label>Or enter kilojoules directly</label><input id="manual-kj" type="number" placeholder="kJ for this serving" /></div>
+      <button class="btn block" id="manual-direct-add-btn">Add directly</button>
+    </div>
+  </section>
+
+  <!-- MY FOODS -->
+  <section id="view-myfoods" class="view">
+    <h2>My foods</h2>
+    <p class="muted">Your saved meals and snacks. Tap one to log it instantly.</p>
+    <div id="myfoods-list"></div>
+  </section>
+
+  <!-- WEIGHT -->
+  <section id="view-weight" class="view">
+    <h2>Weight</h2>
+    <div class="card">
+      <div class="field"><label>Weight (kg)</label><input id="weight-input" type="number" step="0.1" placeholder="e.g. 105.8" /></div>
+      <button class="btn block" id="weight-add-btn">Log weight</button>
+    </div>
+    <div class="card"><canvas id="chart-weight"></canvas></div>
+    <div class="card"><div id="weight-list"></div></div>
+  </section>
+
+  <!-- WATER -->
+  <section id="view-water" class="view">
+    <h2>Water</h2>
+    <div class="card">
+      <div class="big-number" style="text-align:center; margin-bottom:12px;"><span id="water-today-big">0</span> mL today</div>
+      <div class="chip-row" style="justify-content:center;">
+        <button class="btn secondary" data-water="250">+250 mL</button>
+        <button class="btn secondary" data-water="500">+500 mL</button>
+        <button class="btn secondary" data-water="1000">+1 L</button>
+      </div>
+    </div>
+    <div class="card"><canvas id="chart-water"></canvas></div>
+  </section>
+
+  <!-- ACTIVITY -->
+  <section id="view-activity" class="view">
+    <h2>Activity</h2>
+    <div class="card">
+      <div class="field"><label>Type</label>
+        <select id="activity-type"><option>Walk</option><option>Hike</option><option>Ride</option><option>Other</option></select>
+      </div>
+      <div id="activity-other-wrap" class="field" style="display:none;"><label>Describe it</label><input id="activity-other-text" /></div>
+      <div class="grid2">
+        <div class="field"><label>Duration (min)</label><input id="activity-duration" type="number" /></div>
+        <div class="field"><label>Distance (km, optional)</label><input id="activity-distance" type="number" step="0.1" /></div>
+      </div>
+      <div class="field"><label>Notes (optional)</label><input id="activity-notes" /></div>
+      <button class="btn block" id="activity-add-btn">Log activity</button>
+    </div>
+    <div class="card">
+      <div class="section-title"><h3>This week — like a Strava summary</h3></div>
+      <div id="activity-summary"></div>
+    </div>
+    <div class="card"><div id="activity-list"></div></div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="view-history" class="view">
+    <h2>History &amp; trends</h2>
+    <div class="chip-row" style="margin-bottom:14px;">
+      <button class="chip active" data-range="7">7 days</button>
+      <button class="chip" data-range="30">30 days</button>
+      <button class="chip" data-range="90">90 days</button>
+    </div>
+    <div class="card"><h3>Kilojoules</h3><canvas id="hist-kj"></canvas></div>
+    <div class="card"><h3>Average macros</h3><canvas id="hist-macros" height="160"></canvas></div>
+    <div class="card"><h3>Weight</h3><canvas id="hist-weight"></canvas></div>
+    <div class="card"><h3>Activity sessions</h3><canvas id="hist-activity"></canvas></div>
+  </section>
+
+  <!-- REFERENCE -->
+  <section id="view-reference" class="view">
+    <h2>Reference guide</h2>
+    <p class="muted">General public dietary information to cross-reference against what the app shows you. This is general guidance, not personalised medical or dietetic advice — your GP and any dietitian you see should always take priority.</p>
+
+    <div class="card ref-block">
+      <h3>Australian Dietary Guidelines (NHMRC)</h3>
+      <p>Build meals mainly from the five core food groups: vegetables and legumes, fruit, grain foods (mostly wholegrain), lean meats/poultry/fish/eggs/tofu/nuts/legumes, and reduced-fat dairy. "Discretionary" foods — the kind most people mean by "junk" (fried food, confectionery, cakes, sugary drinks, processed/fatty meats) — are recommended only sometimes and in small amounts, not as a daily default.</p>
+      <p class="source-note">Source: National Health and Medical Research Council, Australian Dietary Guidelines.</p>
+    </div>
+
+    <div class="card ref-block">
+      <h3>Glycemic Index (GI) basics</h3>
+      <p>GI ranks how quickly a carbohydrate food raises blood glucose. Low-GI foods (most legumes, oats, many fruits, grainy breads, pasta) are digested more slowly; high-GI foods (white bread, many breakfast cereals, white rice, potatoes) raise glucose faster. Choosing more low-to-moderate GI foods, especially alongside protein or fibre, is a commonly recommended approach for people managing blood glucose — worth discussing with your GP or a dietitian for what's right for you specifically.</p>
+      <p class="source-note">Source: Glycemic Index Foundation (GI Foundation), Australia.</p>
+    </div>
+
+    <div class="card ref-block">
+      <h3>Reading the numbers in this app</h3>
+      <p>Kilojoules (kJ) are the primary Australian food-energy unit; this app shows kilocalories (kcal) in brackets since 1 kcal ≈ 4.184 kJ, to help while you're still getting a feel for kJ. Sugar, sodium and fibre are shown per serving where the database provides them.</p>
+    </div>
+  </section>
+
+  <!-- EXPORT -->
+  <section id="view-export" class="view">
+    <h2>Export your data</h2>
+    <p class="muted">Everything you've logged, out as a file you can keep, back up, or bring to an appointment.</p>
+    <div class="card">
+      <div class="field">
+        <label>Format</label>
+        <select id="export-format"><option value="csv">CSV (opens in Excel/Sheets)</option><option value="pdf">PDF (readable summary)</option></select>
+      </div>
+      <div class="field">
+        <label>Include</label>
+        <div class="chip-row">
+          <button class="chip active" data-exp="food">Food</button>
+          <button class="chip active" data-exp="weight">Weight</button>
+          <button class="chip active" data-exp="water">Water</button>
+          <button class="chip active" data-exp="activity">Activity</button>
+        </div>
+      </div>
+      <button class="btn block" id="export-btn">Export</button>
+    </div>
+
+    <div class="card">
+      <h3>Settings &amp; reminders</h3>
+      <div class="field"><label>Morning reminder</label><input id="reminder-morning" type="time" value="08:00" /></div>
+      <div class="field"><label>Evening reminder</label><input id="reminder-evening" type="time" value="19:00" /></div>
+      <button class="btn secondary block" id="reminders-enable-btn">Turn on reminders</button>
+      <p class="muted" style="margin-top:8px;">Reminders are best-effort — Android may delay or skip them while the app is closed to save battery. You'll always see a banner on the dashboard too whenever you open the app and haven't logged anything yet that day.</p>
+    </div>
+
+    <div class="card">
+      <h3>Danger zone</h3>
+      <button class="btn danger block" id="clear-data-btn">Erase all my data</button>
+    </div>
+  </section>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<nav class="tabbar">
+  <div class="inner">
+    <button class="tab-btn active" data-view="dashboard"><span class="ic">🏠</span>Today</button>
+    <button class="tab-btn" data-view="food"><span class="ic">🍽️</span>Add food</button>
+    <button class="tab-btn" data-view="myfoods"><span class="ic">⭐</span>My foods</button>
+    <button class="tab-btn" data-view="weight"><span class="ic">⚖️</span>Weight</button>
+    <button class="tab-btn" data-view="water"><span class="ic">💧</span>Water</button>
+    <button class="tab-btn" data-view="activity"><span class="ic">🚶</span>Activity</button>
+    <button class="tab-btn" data-view="history"><span class="ic">📈</span>Trends</button>
+    <button class="tab-btn" data-view="reference"><span class="ic">📖</span>Guide</button>
+    <button class="tab-btn" data-view="export"><span class="ic">⚙️</span>More</button>
+  </div>
+</nav>
+
+<script>
+/* ---------- tiny local "database" (localStorage) ---------- */
+const DB = {
+  get(key){ try{ return JSON.parse(localStorage.getItem(key)) || []; }catch(e){ return []; } },
+  set(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} },
+  getObj(key, fallback){ try{ return Object.assign({}, fallback, JSON.parse(localStorage.getItem(key))||{}); }catch(e){ return fallback; } }
+};
+const KEYS = { food:'ddt_food', myfoods:'ddt_myfoods', weight:'ddt_weight', water:'ddt_water', activity:'ddt_activity', settings:'ddt_settings' };
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function todayStr(d=new Date()){ return d.toISOString().slice(0,10); }
+function fmtKcal(kj){ return Math.round(kj/4.184); }
+
+/* ---------- toast ---------- */
+let toastTimer;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2200);
+}
+
+/* ---------- nav ---------- */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    document.getElementById('view-'+btn.dataset.view).classList.add('active');
+    if(btn.dataset.view==='dashboard') renderDashboard();
+    if(btn.dataset.view==='myfoods') renderMyFoods();
+    if(btn.dataset.view==='weight') renderWeight();
+    if(btn.dataset.view==='water') renderWater();
+    if(btn.dataset.view==='activity') renderActivity();
+    if(btn.dataset.view==='history') renderHistory();
+  });
+});
+
+/* ---------- food panels (search/scan/manual) ---------- */
+document.querySelectorAll('[data-foodtab]').forEach(chip=>{
+  chip.addEventListener('click', ()=>{
+    document.querySelectorAll('[data-foodtab]').forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+    document.querySelectorAll('.food-panel').forEach(p=>p.style.display='none');
+    document.getElementById('food-'+chip.dataset.foodtab).style.display='block';
+    if(chip.dataset.foodtab==='scan') startScanner();
+    else stopScanner();
+  });
+});
+
+/* ---------- Open Food Facts lookups ---------- */
+async function offSearch(term){
+  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(term)}&search_simple=1&action=process&json=1&page_size=12&fields=product_name,brands,nutriments,code`;
+  const res = await fetch(url);
+  const data = await res.json();
+  return (data.products||[]).filter(p=>p.product_name);
+}
+async function offBarcode(code){
+  const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`;
+  const res = await fetch(url);
+  const data = await res.json();
+  return data.status===1 ? data.product : null;
+}
+function nutrFromOFF(p){
+  const n = p.nutriments || {};
+  const kj100 = n['energy-kj_100g'] ?? (n['energy_100g'] ? n['energy_100g']*4.184 : null);
+  return {
+    name: p.product_name + (p.brands ? ' ('+p.brands+')' : ''),
+    kj100: kj100 || 0,
+    protein100: n.proteins_100g || 0,
+    carbs100: n.carbohydrates_100g || 0,
+    fat100: n.fat_100g || 0,
+    sugar100: n.sugars_100g || 0,
+    sodium100: n.sodium_100g ? n.sodium_100g*1000 : 0, // mg
+    fiber100: n.fiber_100g || 0,
+  };
+}
+function renderOffHit(container, nutr, servingDefault=100){
+  const div = document.createElement('div');
+  div.className = 'result-item';
+  div.innerHTML = `
+    <div style="font-weight:600;">${nutr.name}</div>
+    <div class="muted">${Math.round(nutr.kj100)} kJ (${fmtKcal(nutr.kj100)} kcal) per 100g</div>
+    <div class="row" style="margin-top:8px;">
+      <input type="number" value="${servingDefault}" style="max-width:90px;" class="serving-g" /> <span class="muted">g serving</span>
+      <button class="btn" style="margin-left:auto;">Add</button>
+    </div>`;
+  const input = div.querySelector('.serving-g');
+  div.querySelector('button').addEventListener('click', ()=>{
+    const grams = parseFloat(input.value)||100;
+    const factor = grams/100;
+    addFoodEntry({
+      name: nutr.name, kj: nutr.kj100*factor, protein: nutr.protein100*factor, carbs: nutr.carbs100*factor,
+      fat: nutr.fat100*factor, sugar: nutr.sugar100*factor, sodium: nutr.sodium100*factor, fiber: nutr.fiber100*factor,
+      servingDesc: grams+'g', source:'Open Food Facts'
+    });
+  });
+  container.appendChild(div);
+}
+document.getElementById('food-search-btn').addEventListener('click', async ()=>{
+  const term = document.getElementById('food-search-input').value.trim();
+  const results = document.getElementById('food-search-results');
+  if(!term) return;
+  results.innerHTML = '<p class="muted">Searching…</p>';
+  try{
+    const products = await offSearch(term);
+    results.innerHTML = '';
+    if(!products.length){ results.innerHTML = '<p class="muted">No matches — try "Not found / manual".</p>'; return; }
+    products.forEach(p=>renderOffHit(results, nutrFromOFF(p)));
+  }catch(e){ results.innerHTML = '<p class="muted">Couldn\'t reach the food database right now. Check your connection, or use "Not found / manual".</p>'; }
+});
+
+/* ---------- barcode scanning ---------- */
+let qrScanner = null;
+function startScanner(){
+  if(qrScanner) return;
+  const resultDiv = document.getElementById('scan-result');
+  resultDiv.innerHTML = '';
+  try{
+    qrScanner = new Html5Qrcode('reader');
+    qrScanner.start(
+      { facingMode: 'environment' },
+      { fps: 10, qrbox: 240, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E] },
+      async (code)=>{
+        resultDiv.innerHTML = '<p class="muted">Looking up '+code+'…</p>';
+        const product = await offBarcode(code);
+        resultDiv.innerHTML = '';
+        if(!product){ resultDiv.innerHTML = '<p class="muted">Not found for that barcode — try "Not found / manual".</p>'; return; }
+        renderOffHit(resultDiv, nutrFromOFF(product));
+      },
+      ()=>{}
+    ).catch(()=>{
+      resultDiv.innerHTML = '<p class="muted">Camera unavailable. This needs camera permission on a real https:// address (not the Claude preview).</p>';
+    });
+  }catch(e){
+    resultDiv.innerHTML = '<p class="muted">Barcode scanning isn\'t available in this view.</p>';
+  }
+}
+function stopScanner(){
+  if(qrScanner){ qrScanner.stop().catch(()=>{}); qrScanner.clear().catch(()=>{}); qrScanner=null; }
+}
+
+/* ---------- manual / ingredient-sum estimate ---------- */
+document.getElementById('manual-estimate-btn').addEventListener('click', async ()=>{
+  const lines = document.getElementById('manual-ingredients').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  const out = document.getElementById('manual-estimate-result');
+  if(!lines.length) return;
+  out.innerHTML = '<p class="muted">Looking up each ingredient…</p>';
+  let totals = {kj:0, protein:0, carbs:0, fat:0, sugar:0, sodium:0, fiber:0};
+  let found = [], missing = [];
+  for(const line of lines){
+    try{
+      const products = await offSearch(line.replace(/^[\d.\/\s]+(cups?|tbsp|tsp|g|kg|ml|l|pieces?|slices?)?\s*/i,''));
+      if(products.length){
+        const nutr = nutrFromOFF(products[0]);
+        // crude serving guess: 100g per line item (user can edit totals after adding)
+        totals.kj += nutr.kj100; totals.protein += nutr.protein100; totals.carbs += nutr.carbs100;
+        totals.fat += nutr.fat100; totals.sugar += nutr.sugar100; totals.sodium += nutr.sodium100; totals.fiber += nutr.fiber100;
+        found.push(line+' → '+nutr.name);
+      } else missing.push(line);
+    }catch(e){ missing.push(line); }
+  }
+  out.innerHTML = `
+    <div class="result-item">
+      <div><strong>Estimated total (≈100g per ingredient, adjust if needed):</strong></div>
+      <div class="kj">${Math.round(totals.kj)} kJ (${fmtKcal(totals.kj)} kcal)</div>
+      <div class="muted">${found.length ? 'Matched: '+found.join('; ') : ''}</div>
+      ${missing.length ? '<div class="muted">Not found: '+missing.join(', ')+' — these are left out of the total.</div>' : ''}
+      <button class="btn block" style="margin-top:10px;" id="manual-estimate-add">Add to today</button>
+    </div>`;
+  document.getElementById('manual-estimate-add').addEventListener('click', ()=>{
+    const name = document.getElementById('manual-name').value.trim() || 'Custom meal';
+    addFoodEntry({name, ...totals, servingDesc:'estimated', source:'Ingredient estimate'});
+  });
+});
+document.getElementById('manual-direct-add-btn').addEventListener('click', ()=>{
+  const kj = parseFloat(document.getElementById('manual-kj').value);
+  const name = document.getElementById('manual-name').value.trim() || 'Custom entry';
+  if(!kj) return;
+  addFoodEntry({name, kj, protein:0, carbs:0, fat:0, sugar:0, sodium:0, fiber:0, servingDesc:'manual', source:'Manual'});
+});
+
+/* ---------- food entry storage ---------- */
+function addFoodEntry(entry, opts={}){
+  const list = DB.get(KEYS.food);
+  const row = { id: uid(), ts: new Date().toISOString(), ...entry };
+  list.push(row);
+  DB.set(KEYS.food, list);
+  toast('Added '+Math.round(entry.kj)+' kJ');
+  if(opts.saveToMyFoods !== false && !opts.skipPrompt){
+    // lightweight prompt to save to My Foods
+  }
+  renderDashboard();
+  return row;
+}
+
+/* ---------- My Foods ---------- */
+function renderMyFoods(){
+  const wrap = document.getElementById('myfoods-list');
+  const foods = DB.get(KEYS.myfoods);
+  if(!foods.length){ wrap.innerHTML = '<p class="muted">Nothing saved yet. When you add a food, you can save it here for one-tap logging next time.</p>'; return; }
+  wrap.innerHTML = '';
+  foods.forEach(f=>{
+    const el = document.createElement('div');
+    el.className = 'card';
+    el.innerHTML = `<div class="row space-between">
+      <div><div style="font-weight:600;">${f.name}</div><div class="muted">${Math.round(f.kj)} kJ (${fmtKcal(f.kj)} kcal)</div></div>
+      <div class="row">
+        <button class="btn secondary" data-log="${f.id}">Log</button>
+        <button class="btn danger" data-del="${f.id}">✕</button>
+      </div></div>`;
+    el.querySelector('[data-log]').addEventListener('click', ()=>{
+      addFoodEntry({name:f.name, kj:f.kj, protein:f.protein, carbs:f.carbs, fat:f.fat, sugar:f.sugar, sodium:f.sodium, fiber:f.fiber, servingDesc:f.servingDesc||'', source:'My Foods'});
+    });
+    el.querySelector('[data-del]').addEventListener('click', ()=>{
+      DB.set(KEYS.myfoods, DB.get(KEYS.myfoods).filter(x=>x.id!==f.id));
+      renderMyFoods();
+    });
+    wrap.appendChild(el);
+  });
+}
+
+/* ---------- Weight ---------- */
+let chartWeight, chartWeightHist;
+document.getElementById('weight-add-btn').addEventListener('click', ()=>{
+  const kg = parseFloat(document.getElementById('weight-input').value);
+  if(!kg) return;
+  const list = DB.get(KEYS.weight);
+  list.push({id:uid(), ts:new Date().toISOString(), kg});
+  DB.set(KEYS.weight, list);
+  document.getElementById('weight-input').value='';
+  toast('Weight logged');
+  renderWeight(); renderDashboard();
+});
+function renderWeight(){
+  const list = DB.get(KEYS.weight).sort((a,b)=>new Date(a.ts)-new Date(b.ts));
+  const wrap = document.getElementById('weight-list');
+  wrap.innerHTML = list.slice(-10).reverse().map(w=>`<div class="list-item"><span>${new Date(w.ts).toLocaleDateString('en-AU')}</span><span>${w.kg} kg</span></div>`).join('') || '<p class="muted">No entries yet.</p>';
+  const ctx = document.getElementById('chart-weight');
+  if(chartWeight) chartWeight.destroy();
+  chartWeight = new Chart(ctx, {
+    type:'line',
+    data:{ labels:list.map(w=>new Date(w.ts).toLocaleDateString('en-AU',{day:'2-digit',month:'short'})),
+      datasets:[{ label:'Weight (kg)', data:list.map(w=>w.kg), borderColor:'#2bc4b4', backgroundColor:'rgba(43,196,180,.15)', fill:true, tension:.3, pointRadius:3 }] },
+    options: chartOpts('kg')
+  });
+}
+
+/* ---------- Water ---------- */
+document.querySelectorAll('[data-water]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const list = DB.get(KEYS.water);
+    list.push({id:uid(), ts:new Date().toISOString(), ml:parseInt(btn.dataset.water)});
+    DB.set(KEYS.water, list);
+    toast('+'+btn.dataset.water+' mL');
+    renderWater(); renderDashboard();
+  });
+});
+let chartWater;
+function renderWater(){
+  const list = DB.get(KEYS.water);
+  const today = todayStr();
+  const todayTotal = list.filter(w=>w.ts.slice(0,10)===today).reduce((s,w)=>s+w.ml,0);
+  document.getElementById('water-today-big').textContent = todayTotal;
+  const days = last7Days();
+  const totals = days.map(d=>list.filter(w=>w.ts.slice(0,10)===d).reduce((s,w)=>s+w.ml,0));
+  const ctx = document.getElementById('chart-water');
+  if(chartWater) chartWater.destroy();
+  chartWater = new Chart(ctx, { type:'bar', data:{ labels:days.map(d=>d.slice(5)), datasets:[{label:'mL', data:totals, backgroundColor:'#67c9e8', borderRadius:4}] }, options: chartOpts('mL') });
+}
+
+/* ---------- Activity ---------- */
+document.getElementById('activity-type').addEventListener('change', (e)=>{
+  document.getElementById('activity-other-wrap').style.display = e.target.value==='Other' ? 'block':'none';
+});
+document.getElementById('activity-add-btn').addEventListener('click', ()=>{
+  const type = document.getElementById('activity-type').value;
+  const other = document.getElementById('activity-other-text').value.trim();
+  const duration = parseFloat(document.getElementById('activity-duration').value)||0;
+  const distance = parseFloat(document.getElementById('activity-distance').value)||0;
+  const notes = document.getElementById('activity-notes').value.trim();
+  if(!duration && !distance) return toast('Add a duration or distance');
+  const list = DB.get(KEYS.activity);
+  list.push({id:uid(), ts:new Date().toISOString(), type: type==='Other'?(other||'Other'):type, duration, distance, notes});
+  DB.set(KEYS.activity, list);
+  document.getElementById('activity-duration').value='';
+  document.getElementById('activity-distance').value='';
+  document.getElementById('activity-notes').value='';
+  document.getElementById('activity-other-text').value='';
+  toast('Activity logged');
+  renderActivity(); renderDashboard();
+});
+function renderActivity(){
+  const list = DB.get(KEYS.activity).sort((a,b)=>new Date(b.ts)-new Date(a.ts));
+  document.getElementById('activity-list').innerHTML = list.slice(0,15).map(a=>
+    `<div class="list-item"><span>${new Date(a.ts).toLocaleDateString('en-AU')} — ${a.type}</span><span>${a.duration?a.duration+' min ':''}${a.distance?a.distance+' km':''}</span></div>`
+  ).join('') || '<p class="muted">No activity yet.</p>';
+  const days7 = last7Days();
+  const weekList = list.filter(a=>days7.includes(a.ts.slice(0,10)));
+  const byType = {};
+  weekList.forEach(a=>{ byType[a.type] = byType[a.type]||{count:0,duration:0,distance:0}; byType[a.type].count++; byType[a.type].duration+=a.duration; byType[a.type].distance+=a.distance; });
+  const summary = document.getElementById('activity-summary');
+  const keys = Object.keys(byType);
+  summary.innerHTML = keys.length ? keys.map(k=>`<div class="list-item"><span>${k} ×${byType[k].count}</span><span>${byType[k].duration} min${byType[k].distance?', '+byType[k].distance.toFixed(1)+' km':''}</span></div>`).join('')
+    : '<p class="muted">No activity logged this week yet.</p>';
+}
+
+/* ---------- helpers ---------- */
+function last7Days(){ const out=[]; for(let i=6;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); out.push(todayStr(d)); } return out; }
+function lastNDays(n){ const out=[]; for(let i=n-1;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); out.push(todayStr(d)); } return out; }
+function chartOpts(unit){
+  return { responsive:true, plugins:{ legend:{ labels:{ color:'#9fb3ac' } } },
+    scales:{ x:{ ticks:{ color:'#9fb3ac' }, grid:{ color:'#283a35' } }, y:{ ticks:{ color:'#9fb3ac' }, grid:{ color:'#283a35' }, title:{ display:!!unit, text:unit, color:'#9fb3ac' } } } };
+}
+
+/* ---------- Dashboard ---------- */
+let chartMacrosToday, chartKjWeek;
+function renderDashboard(){
+  document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-AU',{weekday:'long', day:'numeric', month:'long'});
+  const food = DB.get(KEYS.food);
+  const today = todayStr();
+  const todayFood = food.filter(f=>f.ts.slice(0,10)===today);
+  const totalKj = todayFood.reduce((s,f)=>s+f.kj,0);
+  document.getElementById('today-kj').textContent = Math.round(totalKj).toLocaleString();
+  document.getElementById('today-kcal').textContent = fmtKcal(totalKj).toLocaleString();
+  const totalP = todayFood.reduce((s,f)=>s+(f.protein||0),0), totalC = todayFood.reduce((s,f)=>s+(f.carbs||0),0), totalF = todayFood.reduce((s,f)=>s+(f.fat||0),0);
+
+  const waterToday = DB.get(KEYS.water).filter(w=>w.ts.slice(0,10)===today).reduce((s,w)=>s+w.ml,0);
+  document.getElementById('today-water').textContent = waterToday;
+
+  const weights = DB.get(KEYS.weight).sort((a,b)=>new Date(a.ts)-new Date(b.ts));
+  document.getElementById('today-weight').textContent = weights.length ? weights[weights.length-1].kg : '–';
+
+  const acts = DB.get(KEYS.activity).filter(a=>a.ts.slice(0,10)===today);
+  document.getElementById('today-activity').innerHTML = acts.length ? acts.map(a=>`<div class="list-item"><span>${a.type}</span><span>${a.duration?a.duration+' min':''}</span></div>`).join('') : 'Nothing logged yet.';
+
+  const ctx1 = document.getElementById('chart-macros-today');
+  if(chartMacrosToday) chartMacrosToday.destroy();
+  chartMacrosToday = new Chart(ctx1, {
+    type:'doughnut',
+    data:{ labels:['Protein','Carbs','Fat'], datasets:[{ data:[totalP,totalC,totalF], backgroundColor:['#ff8a65','#ffcc66','#8aa6e0'], borderWidth:0 }] },
+    options:{ plugins:{ legend:{ position:'bottom', labels:{ color:'#9fb3ac', boxWidth:10, font:{size:10} } } }, cutout:'65%' }
+  });
+
+  const days = last7Days();
+  const dayTotals = days.map(d=>food.filter(f=>f.ts.slice(0,10)===d).reduce((s,f)=>s+f.kj,0));
+  const ctx2 = document.getElementById('chart-kj-week');
+  if(chartKjWeek) chartKjWeek.destroy();
+  chartKjWeek = new Chart(ctx2, {
+    type:'line',
+    data:{ labels:days.map(d=>new Date(d).toLocaleDateString('en-AU',{weekday:'short'})), datasets:[{ label:'kJ', data:dayTotals, borderColor:'#2bc4b4', backgroundColor:'rgba(43,196,180,.15)', fill:true, tension:.3, pointRadius:3 }] },
+    options: chartOpts('kJ')
+  });
+
+  // reminder banner
+  const banner = document.getElementById('dashboard-banner');
+  const hour = new Date().getHours();
+  const loggedToday = todayFood.length>0 || waterToday>0 || acts.length>0 || (weights.length && weights[weights.length-1].ts.slice(0,10)===today);
+  if(!loggedToday && hour>=9){
+    banner.innerHTML = `<div class="banner"><div><strong>Nothing logged today yet</strong><div class="muted">A quick entry keeps your trends useful.</div></div><button class="btn" onclick="document.querySelector('[data-view=food]').click()">Log now</button></div>`;
+  } else banner.innerHTML = '';
+}
+
+/* ---------- History ---------- */
+let histKj, histMacros, histWeight, histActivity;
+let historyRange = 7;
+document.querySelectorAll('[data-range]').forEach(chip=>{
+  chip.addEventListener('click', ()=>{
+    document.querySelectorAll('[data-range]').forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+    historyRange = parseInt(chip.dataset.range);
+    renderHistory();
+  });
+});
+function renderHistory(){
+  const days = lastNDays(historyRange);
+  const food = DB.get(KEYS.food);
+  const kjTotals = days.map(d=>food.filter(f=>f.ts.slice(0,10)===d).reduce((s,f)=>s+f.kj,0));
+  const labels = days.map(d=>new Date(d).toLocaleDateString('en-AU',{day:'2-digit',month:'short'}));
+  if(histKj) histKj.destroy();
+  histKj = new Chart(document.getElementById('hist-kj'), { type:'line', data:{ labels, datasets:[{label:'kJ', data:kjTotals, borderColor:'#2bc4b4', backgroundColor:'rgba(43,196,180,.15)', fill:true, tension:.25, pointRadius:2}] }, options: chartOpts('kJ') });
+
+  const rangeFood = food.filter(f=>days.includes(f.ts.slice(0,10)));
+  const avgP = rangeFood.reduce((s,f)=>s+(f.protein||0),0)/Math.max(1,days.length);
+  const avgC = rangeFood.reduce((s,f)=>s+(f.carbs||0),0)/Math.max(1,days.length);
+  const avgF = rangeFood.reduce((s,f)=>s+(f.fat||0),0)/Math.max(1,days.length);
+  if(histMacros) histMacros.destroy();
+  histMacros = new Chart(document.getElementById('hist-macros'), { type:'doughnut', data:{ labels:['Protein','Carbs','Fat'], datasets:[{data:[avgP,avgC,avgF], backgroundColor:['#ff8a65','#ffcc66','#8aa6e0'], borderWidth:0}] }, options:{ plugins:{legend:{position:'bottom', labels:{color:'#9fb3ac'}}}, cutout:'60%' } });
+
+  const weights = DB.get(KEYS.weight).filter(w=>days.includes(w.ts.slice(0,10))).sort((a,b)=>new Date(a.ts)-new Date(b.ts));
+  if(histWeight) histWeight.destroy();
+  histWeight = new Chart(document.getElementById('hist-weight'), { type:'line', data:{ labels: weights.map(w=>new Date(w.ts).toLocaleDateString('en-AU',{day:'2-digit',month:'short'})), datasets:[{label:'kg', data:weights.map(w=>w.kg), borderColor:'#c792ea', backgroundColor:'rgba(199,146,234,.15)', fill:true, tension:.3, pointRadius:3}] }, options: chartOpts('kg') });
+
+  const acts = DB.get(KEYS.activity).filter(a=>days.includes(a.ts.slice(0,10)));
+  const byType = {};
+  acts.forEach(a=>{ byType[a.type]=(byType[a.type]||0)+1; });
+  if(histActivity) histActivity.destroy();
+  histActivity = new Chart(document.getElementById('hist-activity'), { type:'bar', data:{ labels:Object.keys(byType), datasets:[{label:'Sessions', data:Object.values(byType), backgroundColor:'#67c9e8', borderRadius:4}] }, options: chartOpts('sessions') });
+}
+
+/* ---------- export ---------- */
+const expInclude = new Set(['food','weight','water','activity']);
+document.querySelectorAll('[data-exp]').forEach(chip=>{
+  chip.addEventListener('click', ()=>{
+    chip.classList.toggle('active');
+    if(chip.classList.contains('active')) expInclude.add(chip.dataset.exp); else expInclude.delete(chip.dataset.exp);
+  });
+});
+document.getElementById('export-btn').addEventListener('click', ()=>{
+  const format = document.getElementById('export-format').value;
+  if(format==='csv') exportCSV(); else exportPDF();
+});
+function exportCSV(){
+  let rows = [];
+  if(expInclude.has('food')){ rows.push(['FOOD']); rows.push(['date','name','kJ','kcal','protein_g','carbs_g','fat_g','sugar_g','sodium_mg','fiber_g','serving','source']);
+    DB.get(KEYS.food).forEach(f=>rows.push([f.ts, f.name, Math.round(f.kj), fmtKcal(f.kj), f.protein?.toFixed(1), f.carbs?.toFixed(1), f.fat?.toFixed(1), f.sugar?.toFixed(1), f.sodium?.toFixed(0), f.fiber?.toFixed(1), f.servingDesc, f.source]));
+    rows.push([]); }
+  if(expInclude.has('weight')){ rows.push(['WEIGHT']); rows.push(['date','kg']); DB.get(KEYS.weight).forEach(w=>rows.push([w.ts, w.kg])); rows.push([]); }
+  if(expInclude.has('water')){ rows.push(['WATER']); rows.push(['date','mL']); DB.get(KEYS.water).forEach(w=>rows.push([w.ts, w.ml])); rows.push([]); }
+  if(expInclude.has('activity')){ rows.push(['ACTIVITY']); rows.push(['date','type','duration_min','distance_km','notes']); DB.get(KEYS.activity).forEach(a=>rows.push([a.ts, a.type, a.duration, a.distance, a.notes])); }
+  const csv = rows.map(r=>r.map(v=>`"${(v??'').toString().replace(/"/g,'""')}"`).join(',')).join('\n');
+  downloadBlob(csv, 'text/csv', `food-tracker-export-${todayStr()}.csv`);
+  toast('Exported CSV');
+}
+function exportPDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  let y = 15;
+  doc.setFontSize(16); doc.text('Food & Health Tracker — Export', 14, y); y+=8;
+  doc.setFontSize(10); doc.text('Generated '+new Date().toLocaleString('en-AU'), 14, y); y+=10;
+  function section(title, rows){
+    if(y>270){ doc.addPage(); y=15; }
+    doc.setFontSize(13); doc.text(title, 14, y); y+=6;
+    doc.setFontSize(9);
+    rows.forEach(r=>{ if(y>280){ doc.addPage(); y=15; } doc.text(r, 14, y); y+=5; });
+    y+=4;
+  }
+  if(expInclude.has('food')) section('Food log', DB.get(KEYS.food).map(f=>`${new Date(f.ts).toLocaleDateString('en-AU')} — ${f.name}: ${Math.round(f.kj)} kJ (${fmtKcal(f.kj)} kcal)`));
+  if(expInclude.has('weight')) section('Weight', DB.get(KEYS.weight).map(w=>`${new Date(w.ts).toLocaleDateString('en-AU')} — ${w.kg} kg`));
+  if(expInclude.has('water')) section('Water', DB.get(KEYS.water).map(w=>`${new Date(w.ts).toLocaleDateString('en-AU')} — ${w.ml} mL`));
+  if(expInclude.has('activity')) section('Activity', DB.get(KEYS.activity).map(a=>`${new Date(a.ts).toLocaleDateString('en-AU')} — ${a.type}: ${a.duration||0} min ${a.distance?(', '+a.distance+' km'):''}`));
+  doc.save(`food-tracker-export-${todayStr()}.pdf`);
+  toast('Exported PDF');
+}
+function downloadBlob(content, mime, filename){
+  const blob = new Blob([content], {type:mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download=filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+/* ---------- reminders & settings ---------- */
+const settings = DB.getObj(KEYS.settings, {morning:'08:00', evening:'19:00', remindersOn:false});
+document.getElementById('reminder-morning').value = settings.morning;
+document.getElementById('reminder-evening').value = settings.evening;
+document.getElementById('reminders-enable-btn').addEventListener('click', async ()=>{
+  const morning = document.getElementById('reminder-morning').value;
+  const evening = document.getElementById('reminder-evening').value;
+  DB.set(KEYS.settings, {morning, evening, remindersOn:true});
+  if('Notification' in window){
+    const perm = await Notification.requestPermission();
+    if(perm==='granted'){
+      toast('Reminders on — best effort while the app is installed');
+      if('serviceWorker' in navigator){
+        try{
+          const reg = await navigator.serviceWorker.ready;
+          if('periodicSync' in reg) await reg.periodicSync.register('food-tracker-reminders', {minInterval: 12*60*60*1000});
+        }catch(e){ /* periodic sync not supported — foreground banner still works */ }
+      }
+    } else toast('Notifications blocked — the in-app banner will still remind you');
+  }
+});
+document.getElementById('clear-data-btn').addEventListener('click', ()=>{
+  if(confirm('This erases every food, weight, water and activity entry on this device. This cannot be undone. Continue?')){
+    Object.values(KEYS).forEach(k=>localStorage.removeItem(k));
+    toast('All data erased');
+    renderDashboard(); renderMyFoods(); renderWeight(); renderWater(); renderActivity();
+  }
+});
+
+/* ---------- service worker ---------- */
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+}
+
+/* ---------- init ---------- */
+renderDashboard();
+</script>
+</body>
+</html>
