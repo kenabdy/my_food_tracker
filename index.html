@@ -21,12 +21,15 @@
   font-size:16px;
 }
 *{box-sizing:border-box;}
-html,body{min-height:100%;}
+html,body{height:100%; overflow:hidden;}
 body{
   margin:0; background:var(--bg); color:var(--text);
   font-family:'Poppins',-apple-system,Roboto,Arial,sans-serif;
-  padding-bottom:calc(160px + env(safe-area-inset-bottom));
   -webkit-tap-highlight-color:transparent;
+  display:flex; flex-direction:column; height:100%;
+}
+.scroll-area{
+  flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
 }
 h1,h2,h3{font-weight:600; margin:0 0 8px;}
 a{color:var(--teal);}
@@ -62,13 +65,13 @@ label{font-size:.82rem; color:var(--text-dim); display:block; margin-bottom:4px;
 .chip{padding:8px 14px; border-radius:999px; background:var(--surface2); border:1px solid var(--border); font-size:.85rem; cursor:pointer;}
 .chip.active{background:var(--teal); color:#07201c; border-color:var(--teal);}
 header.topbar{
-  position:sticky; top:0; z-index:5; background:rgba(15,23,21,.92); backdrop-filter:blur(8px);
+  flex:0 0 auto; z-index:5; background:rgba(15,23,21,.92); backdrop-filter:blur(8px);
   border-bottom:1px solid var(--border);
 }
 header.topbar .inner{max-width:480px; margin:0 auto; padding:14px 16px; display:flex; align-items:center; gap:10px;}
 header.topbar img{width:30px; height:30px; border-radius:8px;}
 nav.tabbar{
-  position:fixed; bottom:0; left:0; right:0; z-index:6; background:var(--surface);
+  flex:0 0 auto; z-index:6; background:var(--surface);
   border-top:1px solid var(--border); padding:6px env(safe-area-inset-right) calc(6px + env(safe-area-inset-bottom)) env(safe-area-inset-left);
 }
 nav.tabbar .inner{max-width:480px; margin:0 auto; display:flex; overflow-x:auto; gap:4px;}
@@ -119,7 +122,7 @@ canvas{max-width:100%;}
   </div>
 </header>
 
-<div class="container">
+<div class="scroll-area"><div class="container">
 
   <!-- DASHBOARD -->
   <section id="view-dashboard" class="view active">
@@ -323,7 +326,8 @@ canvas{max-width:100%;}
     </div>
   </section>
 
-  <div aria-hidden="true" style="height:80px;"></div>
+  <div aria-hidden="true" style="height:24px;"></div>
+</div>
 </div>
 
 <div class="toast" id="toast"></div>
