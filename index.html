@@ -200,7 +200,7 @@ canvas{max-width:100%;}
 
     <div id="food-scan" class="food-panel" style="display:none;">
       <div class="scan-box"><div id="reader"></div></div>
-      <p class="muted">Hold the barcode flat and level, filling the wide box, about 10-15cm away and well lit. Needs camera permission and only works once this page is hosted on its own https:// address (not inside Claude).</p>
+      <p class="muted">Hold the barcode flat and level inside the box — it doesn't need to fill it edge-to-edge, so for a small barcode stay back a little rather than zooming in close. Needs camera permission and only works once this page is hosted on its own https:// address (not inside Claude). Shiny foil or plastic wrappers can glare and cause a misread — try tilting the pack slightly to one side to kill the glare, or flattening a crinkled wrapper with your fingers first. If the image looks blurry up close, most phone cameras can't focus much nearer than about 8cm — move back until it sharpens.</p>
       <div id="scan-result"></div>
     </div>
 
@@ -635,6 +635,13 @@ document.getElementById('food-search-btn').addEventListener('click', runFoodSear
 /* ---------- barcode scanning ---------- */
 let qrScanner = null;
 let scanLocked = false;
+function isValidGtinCheckDigit(code){
+  const digits = code.split('').map(Number);
+  const check = digits.pop();
+  let sum = 0, weight = 3;
+  for(let i=digits.length-1; i>=0; i--){ sum += digits[i]*weight; weight = weight===3?1:3; }
+  return ((10 - (sum%10))%10) === check;
+}
 function resumeScanning(resultDiv){
   scanLocked = false;
   resultDiv.innerHTML = '';
@@ -649,10 +656,15 @@ function startScanner(){
     qrScanner = new Html5Qrcode('reader');
     qrScanner.start(
       { facingMode: 'environment' },
-      { fps: 15, qrbox: {width: 300, height: 130}, disableFlip: false,
-        formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E, Html5QrcodeSupportedFormats.CODE_128] },
+      { fps: 15, qrbox: {width: 220, height: 80}, disableFlip: false,
+        formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E, Html5QrcodeSupportedFormats.CODE_128],
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true } },
       async (code)=>{
         if(scanLocked) return;
+        // product barcodes (EAN-13/EAN-8/UPC-A) carry a check-digit, so a misread
+        // almost always fails this and can be silently ignored rather than locking
+        // onto wrong numbers
+        if(/^\d{8}$|^\d{12,14}$/.test(code) && !isValidGtinCheckDigit(code)) return;
         scanLocked = true;
         try{ qrScanner.pause(true); }catch(e){}
         resultDiv.innerHTML = '<p>Looking up '+code+'…</p>';
