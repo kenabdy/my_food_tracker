@@ -25,7 +25,7 @@ html,body{height:100%;}
 body{
   margin:0; background:var(--bg); color:var(--text);
   font-family:'Poppins',-apple-system,Roboto,Arial,sans-serif;
-  padding-bottom:76px;
+  padding-bottom:calc(96px + env(safe-area-inset-bottom));
   -webkit-tap-highlight-color:transparent;
 }
 h1,h2,h3{font-weight:600; margin:0 0 8px;}
@@ -86,8 +86,10 @@ nav.tabbar .ic{font-size:1.2rem;}
   display:flex; justify-content:space-between; align-items:center; gap:10px;
 }
 .grid2{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
-.scan-box{position:relative; border-radius:var(--radius); overflow:hidden; border:1px solid var(--border);}
+.scan-box{position:relative; border-radius:var(--radius); overflow:hidden; border:1px solid var(--border); max-height:46vh;}
+.scan-box video{max-height:46vh; object-fit:cover;}
 #reader{width:100%;}
+#scan-result{margin-bottom:90px; scroll-margin-bottom:100px;}
 .result-item{background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:12px; margin-bottom:8px;}
 .search-hits{max-height:300px; overflow-y:auto;}
 .kj{font-variant-numeric:tabular-nums;}
@@ -487,6 +489,7 @@ function startScanner(){
         }
         const againBtn = document.getElementById('scan-again-btn');
         if(againBtn) againBtn.addEventListener('click', ()=>resumeScanning(resultDiv));
+        resultDiv.scrollIntoView({behavior:'smooth', block:'end'});
       },
       ()=>{}
     ).catch(()=>{
