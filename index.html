@@ -176,7 +176,7 @@ canvas{max-width:100%;}
 
     <div id="food-scan" class="food-panel" style="display:none;">
       <div class="scan-box"><div id="reader"></div></div>
-      <p class="muted">Point your camera at a barcode. Needs camera permission and only works once this page is hosted on its own https:// address (not inside Claude).</p>
+      <p class="muted">Hold the barcode flat and level, filling the wide box, about 10-15cm away and well lit. Needs camera permission and only works once this page is hosted on its own https:// address (not inside Claude).</p>
       <div id="scan-result"></div>
     </div>
 
@@ -466,7 +466,8 @@ function startScanner(){
     qrScanner = new Html5Qrcode('reader');
     qrScanner.start(
       { facingMode: 'environment' },
-      { fps: 10, qrbox: 240, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E] },
+      { fps: 15, qrbox: {width: 300, height: 130}, disableFlip: false,
+        formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E, Html5QrcodeSupportedFormats.CODE_128] },
       async (code)=>{
         if(scanLocked) return;
         scanLocked = true;
