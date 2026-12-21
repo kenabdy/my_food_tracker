@@ -25,7 +25,7 @@ html,body{height:100%;}
 body{
   margin:0; background:var(--bg); color:var(--text);
   font-family:'Poppins',-apple-system,Roboto,Arial,sans-serif;
-  padding-bottom:calc(96px + env(safe-area-inset-bottom));
+  padding-bottom:calc(160px + env(safe-area-inset-bottom));
   -webkit-tap-highlight-color:transparent;
 }
 h1,h2,h3{font-weight:600; margin:0 0 8px;}
@@ -135,6 +135,11 @@ canvas{max-width:100%;}
         </div>
         <div style="width:140px;"><canvas id="chart-macros-today"></canvas></div>
       </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title"><h3>Today's food</h3></div>
+      <div id="today-food-list" class="muted">Nothing logged yet.</div>
     </div>
 
     <div class="grid2">
@@ -318,6 +323,7 @@ canvas{max-width:100%;}
     </div>
   </section>
 
+  <div aria-hidden="true" style="height:80px;"></div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -418,19 +424,40 @@ function renderOffHit(container, nutr, servingDefault=100){
   const noData = !nutr.kj100;
   div.innerHTML = `
     <div style="font-weight:600;">${nutr.name}</div>
-    <div class="muted">${Math.round(nutr.kj100)} kJ (${fmtKcal(nutr.kj100)} kcal) per 100g</div>
-    ${noData ? '<div class="pill warn" style="margin-top:6px;">⚠ No nutrition data in the database for this item — check the pack label and use "Not found / manual" instead</div>' : ''}
+    <div class="muted">${Math.round(nutr.kj100)} kJ (${fmtKcal(nutr.kj100)} kcal) per 100g from the database</div>
+    ${noData ? '<div class="pill warn" style="margin-top:6px;">⚠ No nutrition data in the database for this item — check the pack label and fill in the fields below yourself</div>' : ''}
     <div class="row" style="margin-top:8px;">
       <input type="number" value="${servingDefault}" style="max-width:90px;" class="serving-g" /> <span class="muted">g serving</span>
-      <button class="btn ${noData?'secondary':''}" style="margin-left:auto;">${noData?'Add anyway':'Add'}</button>
-    </div>`;
+    </div>
+    <p class="muted" style="margin:8px 0 2px;">Check against the pack label and adjust if needed:</p>
+    <div class="grid2">
+      <div class="field"><label>kJ</label><input type="number" class="ef-kj" /></div>
+      <div class="field"><label>Protein (g)</label><input type="number" class="ef-protein" /></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Carbs (g)</label><input type="number" class="ef-carbs" /></div>
+      <div class="field"><label>Fat (g)</label><input type="number" class="ef-fat" /></div>
+    </div>
+    <button class="btn block ${noData?'secondary':''}" style="margin-top:4px;">${noData?'Add anyway':'Add'}</button>`;
   const input = div.querySelector('.serving-g');
+  const kjF = div.querySelector('.ef-kj'), pF = div.querySelector('.ef-protein'), cF = div.querySelector('.ef-carbs'), fF = div.querySelector('.ef-fat');
+  function recalc(){
+    const grams = parseFloat(input.value)||0;
+    const factor = grams/100;
+    kjF.value = Math.round(nutr.kj100*factor);
+    pF.value = (nutr.protein100*factor).toFixed(1);
+    cF.value = (nutr.carbs100*factor).toFixed(1);
+    fF.value = (nutr.fat100*factor).toFixed(1);
+  }
+  recalc();
+  input.addEventListener('input', recalc);
   div.querySelector('button').addEventListener('click', ()=>{
     const grams = parseFloat(input.value)||100;
     const factor = grams/100;
     addFoodEntry({
-      name: nutr.name, kj: nutr.kj100*factor, protein: nutr.protein100*factor, carbs: nutr.carbs100*factor,
-      fat: nutr.fat100*factor, sugar: nutr.sugar100*factor, sodium: nutr.sodium100*factor, fiber: nutr.fiber100*factor,
+      name: nutr.name,
+      kj: parseFloat(kjF.value)||0, protein: parseFloat(pF.value)||0, carbs: parseFloat(cF.value)||0, fat: parseFloat(fF.value)||0,
+      sugar: nutr.sugar100*factor, sodium: nutr.sodium100*factor, fiber: nutr.fiber100*factor,
       servingDesc: grams+'g', source:'Open Food Facts'
     });
   });
@@ -698,6 +725,8 @@ function renderDashboard(){
   const acts = DB.get(KEYS.activity).filter(a=>a.ts.slice(0,10)===today);
   document.getElementById('today-activity').innerHTML = acts.length ? acts.map(a=>`<div class="list-item"><span>${a.type}</span><span>${a.duration?a.duration+' min':''}</span></div>`).join('') : 'Nothing logged yet.';
 
+  renderTodayFoodList(todayFood);
+
   const ctx1 = document.getElementById('chart-macros-today');
   if(chartMacrosToday) chartMacrosToday.destroy();
   chartMacrosToday = new Chart(ctx1, {
@@ -723,6 +752,69 @@ function renderDashboard(){
   if(!loggedToday && hour>=9){
     banner.innerHTML = `<div class="banner"><div><strong>Nothing logged today yet</strong><div class="muted">A quick entry keeps your trends useful.</div></div><button class="btn" onclick="document.querySelector('[data-view=food]').click()">Log now</button></div>`;
   } else banner.innerHTML = '';
+}
+
+/* ---------- today's food list: edit/delete ---------- */
+function renderTodayFoodList(todayFood){
+  const wrap = document.getElementById('today-food-list');
+  if(!todayFood.length){ wrap.innerHTML = 'Nothing logged yet.'; return; }
+  wrap.innerHTML = '';
+  todayFood.slice().reverse().forEach(f=>{
+    const row = document.createElement('div');
+    row.className = 'result-item';
+    row.innerHTML = displayRow(f);
+    row.querySelector('[data-edit]').addEventListener('click', ()=>{ row.innerHTML = editRow(f); wireEditRow(row, f); });
+    row.querySelector('[data-del]').addEventListener('click', ()=>{
+      if(confirm('Delete "'+f.name+'" from today\'s log?')){
+        DB.set(KEYS.food, DB.get(KEYS.food).filter(x=>x.id!==f.id));
+        renderDashboard();
+      }
+    });
+    wrap.appendChild(row);
+  });
+}
+function displayRow(f){
+  return `<div class="row space-between">
+    <div><div style="font-weight:600;">${f.name}</div><div class="muted">${Math.round(f.kj)} kJ (${fmtKcal(f.kj)} kcal) · ${f.servingDesc||''}</div></div>
+    <div class="row">
+      <button class="btn secondary" data-edit>Edit</button>
+      <button class="btn danger" data-del>✕</button>
+    </div></div>`;
+}
+function editRow(f){
+  return `
+    <div class="field"><label>Name</label><input class="ef-name" value="${f.name.replace(/"/g,'&quot;')}" /></div>
+    <div class="grid2">
+      <div class="field"><label>kJ</label><input class="ef-kj" type="number" value="${Math.round(f.kj)}" /></div>
+      <div class="field"><label>Protein (g)</label><input class="ef-protein" type="number" value="${(f.protein||0).toFixed(1)}" /></div>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>Carbs (g)</label><input class="ef-carbs" type="number" value="${(f.carbs||0).toFixed(1)}" /></div>
+      <div class="field"><label>Fat (g)</label><input class="ef-fat" type="number" value="${(f.fat||0).toFixed(1)}" /></div>
+    </div>
+    <div class="row">
+      <button class="btn block ef-save">Save</button>
+      <button class="btn secondary block ef-cancel">Cancel</button>
+    </div>`;
+}
+function wireEditRow(row, f){
+  row.querySelector('.ef-save').addEventListener('click', ()=>{
+    const list = DB.get(KEYS.food);
+    const idx = list.findIndex(x=>x.id===f.id);
+    if(idx>-1){
+      list[idx] = { ...list[idx],
+        name: row.querySelector('.ef-name').value.trim() || list[idx].name,
+        kj: parseFloat(row.querySelector('.ef-kj').value) || 0,
+        protein: parseFloat(row.querySelector('.ef-protein').value) || 0,
+        carbs: parseFloat(row.querySelector('.ef-carbs').value) || 0,
+        fat: parseFloat(row.querySelector('.ef-fat').value) || 0,
+      };
+      DB.set(KEYS.food, list);
+    }
+    renderDashboard();
+    toast('Entry updated');
+  });
+  row.querySelector('.ef-cancel').addEventListener('click', ()=>renderDashboard());
 }
 
 /* ---------- History ---------- */
