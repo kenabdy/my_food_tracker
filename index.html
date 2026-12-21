@@ -537,10 +537,16 @@ document.querySelectorAll('[data-moretab]').forEach(chip=>{
 
 /* ---------- Open Food Facts lookups ---------- */
 async function offSearch(term){
-  const url = `https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(term)}&search_simple=1&action=process&json=1&page_size=12&fields=product_name,brands,nutriments,code`;
+  // Open Food Facts' old free-text search endpoint (cgi/search.pl) now requires a
+  // logged-in account, so this uses their newer Search-a-licious service instead.
+  // It's still a fairly new service, so if it fails or changes shape, runFoodSearch's
+  // try/catch shows the usual "couldn't reach" message rather than breaking the page.
+  const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(term)}&page_size=12&langs=en&fields=product_name,brands,nutriments,code`;
   const res = await fetch(url);
+  if(!res.ok) throw new Error('search request failed: '+res.status);
   const data = await res.json();
-  return (data.products||[]).filter(p=>p.product_name);
+  const hits = Array.isArray(data.hits) ? data.hits : [];
+  return hits.filter(p=>p && p.product_name);
 }
 async function offBarcode(code){
   const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json`;
