@@ -413,12 +413,14 @@ function nutrFromOFF(p){
 function renderOffHit(container, nutr, servingDefault=100){
   const div = document.createElement('div');
   div.className = 'result-item';
+  const noData = !nutr.kj100;
   div.innerHTML = `
     <div style="font-weight:600;">${nutr.name}</div>
     <div class="muted">${Math.round(nutr.kj100)} kJ (${fmtKcal(nutr.kj100)} kcal) per 100g</div>
+    ${noData ? '<div class="pill warn" style="margin-top:6px;">⚠ No nutrition data in the database for this item — check the pack label and use "Not found / manual" instead</div>' : ''}
     <div class="row" style="margin-top:8px;">
       <input type="number" value="${servingDefault}" style="max-width:90px;" class="serving-g" /> <span class="muted">g serving</span>
-      <button class="btn" style="margin-left:auto;">Add</button>
+      <button class="btn ${noData?'secondary':''}" style="margin-left:auto;">${noData?'Add anyway':'Add'}</button>
     </div>`;
   const input = div.querySelector('.serving-g');
   div.querySelector('button').addEventListener('click', ()=>{
@@ -447,21 +449,44 @@ document.getElementById('food-search-btn').addEventListener('click', async ()=>{
 
 /* ---------- barcode scanning ---------- */
 let qrScanner = null;
+let scanLocked = false;
+function resumeScanning(resultDiv){
+  scanLocked = false;
+  resultDiv.innerHTML = '';
+  if(qrScanner){ try{ qrScanner.resume(); }catch(e){} }
+}
 function startScanner(){
   if(qrScanner) return;
   const resultDiv = document.getElementById('scan-result');
   resultDiv.innerHTML = '';
+  scanLocked = false;
   try{
     qrScanner = new Html5Qrcode('reader');
     qrScanner.start(
       { facingMode: 'environment' },
       { fps: 10, qrbox: 240, formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E] },
       async (code)=>{
-        resultDiv.innerHTML = '<p class="muted">Looking up '+code+'…</p>';
-        const product = await offBarcode(code);
-        resultDiv.innerHTML = '';
-        if(!product){ resultDiv.innerHTML = '<p class="muted">Not found for that barcode — try "Not found / manual".</p>'; return; }
-        renderOffHit(resultDiv, nutrFromOFF(product));
+        if(scanLocked) return;
+        scanLocked = true;
+        try{ qrScanner.pause(true); }catch(e){}
+        resultDiv.innerHTML = '<p>Looking up '+code+'…</p>';
+        try{
+          const product = await offBarcode(code);
+          if(!product){
+            resultDiv.innerHTML = '<p>Not found for barcode '+code+'.</p><button class="btn secondary block" id="scan-again-btn">Scan again</button><p class="muted" style="margin-top:6px;">Try "Not found / manual" instead, or check the label for the kilojoules.</p>';
+          } else {
+            resultDiv.innerHTML = '';
+            renderOffHit(resultDiv, nutrFromOFF(product));
+            const again = document.createElement('button');
+            again.className = 'btn secondary block'; again.style.marginTop = '8px'; again.textContent = 'Scan another';
+            again.addEventListener('click', ()=>resumeScanning(resultDiv));
+            resultDiv.appendChild(again);
+          }
+        }catch(e){
+          resultDiv.innerHTML = '<p>Couldn\'t reach the food database for barcode '+code+' — check your connection.</p><button class="btn secondary block" id="scan-again-btn">Try again</button>';
+        }
+        const againBtn = document.getElementById('scan-again-btn');
+        if(againBtn) againBtn.addEventListener('click', ()=>resumeScanning(resultDiv));
       },
       ()=>{}
     ).catch(()=>{
