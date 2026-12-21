@@ -1378,7 +1378,12 @@ document.getElementById('clear-data-btn').addEventListener('click', ()=>{
 
 /* ---------- service worker ---------- */
 if('serviceWorker' in navigator){
-  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('sw.js').catch(()=>{}); });
+  window.addEventListener('load', async ()=>{
+    try{
+      const reg = await navigator.serviceWorker.register('sw.js', {updateViaCache:'none'});
+      reg.update();
+    }catch(e){ /* registration failed — app still works, just without offline/caching */ }
+  });
 }
 
 /* ---------- init ---------- */
