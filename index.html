@@ -220,6 +220,7 @@ canvas{max-width:100%;}
       <p class="muted">Couldn't find it in the database? Type the ingredients below (one per line, e.g. "2 eggs", "1 cup rice") and each one will be looked up and added together. Or, if you already know the kilojoules, just enter it directly at the bottom.</p>
       <div class="field"><label>Dish/meal name</label><input id="manual-name" placeholder="e.g. Sunday roast" /></div>
       <div class="field"><label>Ingredients (one per line)</label><textarea id="manual-ingredients" rows="4" placeholder="2 eggs&#10;1 cup rice&#10;1 tbsp olive oil"></textarea></div>
+      <label class="row" style="gap:8px; align-items:center; margin:4px 0 10px;"><input type="checkbox" id="manual-save-myfoods" /> <span class="muted">Also save this to My Foods, for one-tap logging next time</span></label>
       <button class="btn secondary block" id="manual-estimate-btn">Look up and add these up</button>
       <div id="manual-estimate-result" style="margin-top:12px;"></div>
       <hr style="border-color:var(--border); margin:18px 0;" />
@@ -588,6 +589,7 @@ function renderOffHit(container, nutr, servingDefault=100){
       <div class="field"><label>Carbs (g)</label><input type="number" class="ef-carbs" /></div>
       <div class="field"><label>Fat (g)</label><input type="number" class="ef-fat" /></div>
     </div>
+    <label class="row" style="gap:8px; align-items:center; margin:8px 0 2px;"><input type="checkbox" class="ef-save-myfoods" /> <span class="muted">Also save to My Foods</span></label>
     <button class="btn block ${noData?'secondary':''}" style="margin-top:4px;">${noData?'Add anyway':'Add'}</button>`;
   const input = div.querySelector('.serving-g');
   const kjF = div.querySelector('.ef-kj'), pF = div.querySelector('.ef-protein'), cF = div.querySelector('.ef-carbs'), fF = div.querySelector('.ef-fat');
@@ -609,7 +611,7 @@ function renderOffHit(container, nutr, servingDefault=100){
       kj: parseFloat(kjF.value)||0, protein: parseFloat(pF.value)||0, carbs: parseFloat(cF.value)||0, fat: parseFloat(fF.value)||0,
       sugar: nutr.sugar100*factor, sodium: nutr.sodium100*factor, fiber: nutr.fiber100*factor,
       servingDesc: grams+'g', source:'Open Food Facts'
-    });
+    }, {alsoSaveToMyFoods: div.querySelector('.ef-save-myfoods').checked});
   });
   container.appendChild(div);
 }
@@ -715,14 +717,14 @@ document.getElementById('manual-estimate-btn').addEventListener('click', async (
     </div>`;
   document.getElementById('manual-estimate-add').addEventListener('click', ()=>{
     const name = document.getElementById('manual-name').value.trim() || 'Custom meal';
-    addFoodEntry({name, ...totals, servingDesc:'estimated', source:'Ingredient estimate'});
+    addFoodEntry({name, ...totals, servingDesc:'estimated', source:'Ingredient estimate'}, {alsoSaveToMyFoods: document.getElementById('manual-save-myfoods').checked});
   });
 });
 document.getElementById('manual-direct-add-btn').addEventListener('click', ()=>{
   const kj = parseFloat(document.getElementById('manual-kj').value);
   const name = document.getElementById('manual-name').value.trim() || 'Custom entry';
   if(!kj) return;
-  addFoodEntry({name, kj, protein:0, carbs:0, fat:0, sugar:0, sodium:0, fiber:0, servingDesc:'manual', source:'Manual'});
+  addFoodEntry({name, kj, protein:0, carbs:0, fat:0, sugar:0, sodium:0, fiber:0, servingDesc:'manual', source:'Manual'}, {alsoSaveToMyFoods: document.getElementById('manual-save-myfoods').checked});
 });
 
 /* ---------- food entry storage ---------- */
@@ -731,15 +733,22 @@ function addFoodEntry(entry, opts={}){
   const row = { id: uid(), ts: new Date().toISOString(), ...entry };
   list.push(row);
   DB.set(KEYS.food, list);
-  toast('Added '+Math.round(entry.kj)+' kJ');
-  if(opts.saveToMyFoods !== false && !opts.skipPrompt){
-    // lightweight prompt to save to My Foods
+  if(opts.alsoSaveToMyFoods){
+    saveToMyFoods(entry);
+    toast('Added '+Math.round(entry.kj)+' kJ · saved to My Foods');
+  } else {
+    toast('Added '+Math.round(entry.kj)+' kJ');
   }
   renderDashboard();
   return row;
 }
 
 /* ---------- My Foods ---------- */
+function saveToMyFoods(entry){
+  const foods = DB.get(KEYS.myfoods);
+  foods.push({ id: uid(), name: entry.name, kj: entry.kj, protein: entry.protein, carbs: entry.carbs, fat: entry.fat, sugar: entry.sugar, sodium: entry.sodium, fiber: entry.fiber, servingDesc: entry.servingDesc||'' });
+  DB.set(KEYS.myfoods, foods);
+}
 function renderMyFoods(){
   const wrap = document.getElementById('myfoods-list');
   const foods = DB.get(KEYS.myfoods);
@@ -1342,7 +1351,7 @@ function exportPDF(){
   if(expInclude.has('food')) section('Food log', DB.get(KEYS.food).map(f=>`${new Date(f.ts).toLocaleDateString('en-AU')} — ${f.name}: ${Math.round(f.kj)} kJ (${fmtKcal(f.kj)} kcal)`));
   if(expInclude.has('weight')) section('Weight', DB.get(KEYS.weight).map(w=>`${new Date(w.ts).toLocaleDateString('en-AU')} — ${w.kg} kg`));
   if(expInclude.has('water')) section('Water', DB.get(KEYS.water).map(w=>`${new Date(w.ts).toLocaleDateString('en-AU')} — ${w.ml} mL`));
-  if(expInclude.has('activity')) section('Activity', DB.get(KEYS.activity).map(a=>`${new Date(a.ts).toLocaleDateString('en-AU')} — ${a.type}: ${a.duration||0} min ${a.distance?(', '+a.distance+' km'):''}`));
+  if(expInclude.has('activity')) section('Activity', DB.get(KEYS.activity).map(a=>`${new Date(a.ts).toLocaleDateString('en-AU')} — ${a.type}: ${a.duration||0} min${a.distance?(', '+a.distance+' km'):''}`));
   doc.save(`food-tracker-export-${todayStr()}.pdf`);
   toast('Exported PDF');
 }
@@ -1354,6 +1363,26 @@ function downloadBlob(content, mime, filename){
 }
 
 /* ---------- reminders & settings ---------- */
+// Service workers can't see localStorage, so the chosen reminder times are mirrored
+// into IndexedDB (reminderDbSet/Get below) purely so sw.js's background check — which
+// runs with no page open — can read what the user actually asked for, instead of a
+// fixed time.
+function reminderDbOpen(){
+  return new Promise((resolve, reject)=>{
+    const req = indexedDB.open('food-tracker-reminders', 1);
+    req.onupgradeneeded = ()=>{ req.result.createObjectStore('settings'); };
+    req.onsuccess = ()=>resolve(req.result);
+    req.onerror = ()=>reject(req.error);
+  });
+}
+async function reminderDbSet(key, value){
+  const db = await reminderDbOpen();
+  return new Promise((resolve, reject)=>{
+    const tx = db.transaction('settings', 'readwrite');
+    tx.objectStore('settings').put(value, key);
+    tx.oncomplete = resolve; tx.onerror = ()=>reject(tx.error);
+  });
+}
 const settings = DB.getObj(KEYS.settings, {morning:'08:00', evening:'19:00', remindersOn:false});
 document.getElementById('reminder-morning').value = settings.morning;
 document.getElementById('reminder-evening').value = settings.evening;
@@ -1361,6 +1390,7 @@ document.getElementById('reminders-enable-btn').addEventListener('click', async 
   const morning = document.getElementById('reminder-morning').value;
   const evening = document.getElementById('reminder-evening').value;
   DB.set(KEYS.settings, {morning, evening, remindersOn:true});
+  try{ await reminderDbSet('times', {morning, evening}); }catch(e){ /* best effort */ }
   if('Notification' in window){
     const perm = await Notification.requestPermission();
     if(perm==='granted'){
