@@ -37,6 +37,8 @@ a{color:var(--teal);}
 button{font-family:inherit;}
 .container{max-width:480px; margin:0 auto; padding:16px;}
 .card{background:var(--surface); border:1px solid var(--border); border-radius:var(--radius); padding:16px; margin-bottom:14px;}
+.card.tappable{cursor:pointer; transition:background .15s;}
+.card.tappable:active{background:var(--surface2);}
 .row{display:flex; gap:10px; align-items:center;}
 .row.wrap{flex-wrap:wrap;}
 .space-between{justify-content:space-between;}
@@ -147,11 +149,11 @@ canvas{max-width:100%;}
     </div>
 
     <div class="grid2">
-      <div class="card">
+      <div class="card tappable" data-goto="water">
         <div class="muted">Water today</div>
         <div class="big-number"><span id="today-water">0</span> <span style="font-size:1rem;">mL</span></div>
       </div>
-      <div class="card">
+      <div class="card tappable" data-goto="weight">
         <div class="muted">Latest weight</div>
         <div class="big-number"><span id="today-weight">–</span> <span style="font-size:1rem;">kg</span></div>
       </div>
@@ -162,7 +164,7 @@ canvas{max-width:100%;}
       <canvas id="chart-kj-week" height="160"></canvas>
     </div>
 
-    <div class="card">
+    <div class="card tappable" data-goto="activity">
       <div class="section-title"><h3>Today's activity</h3></div>
       <div id="today-activity" class="muted">Nothing logged yet.</div>
     </div>
@@ -387,6 +389,9 @@ function showView(view){
 }
 document.querySelectorAll('.tab-btn').forEach(btn=>{
   btn.addEventListener('click', ()=>showView(btn.dataset.view));
+});
+document.querySelectorAll('[data-goto]').forEach(el=>{
+  el.addEventListener('click', ()=>showView(el.dataset.goto));
 });
 
 /* ---------- food panels (search/scan/manual) ---------- */
