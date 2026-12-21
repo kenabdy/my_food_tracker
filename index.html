@@ -8,9 +8,9 @@
 <link rel="manifest" href="manifest.json" />
 <link rel="icon" href="icon-192.png" />
 <link rel="apple-touch-icon" href="icon-192.png" />
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="vendor/chart.umd.min.js"></script>
+<script src="vendor/html5-qrcode.min.js"></script>
+<script src="vendor/jspdf.umd.min.js"></script>
 <style>
 :root{
   --bg:#0f1715; --surface:#16211e; --surface2:#1c2b27; --border:#283a35;
@@ -648,7 +648,7 @@ function renderWeight(){
   wrap.innerHTML = list.slice(-10).reverse().map(w=>`<div class="list-item"><span>${new Date(w.ts).toLocaleDateString('en-AU')}</span><span>${w.kg} kg</span></div>`).join('') || '<p class="muted">No entries yet.</p>';
   const ctx = document.getElementById('chart-weight');
   if(chartWeight) chartWeight.destroy();
-  chartWeight = new Chart(ctx, {
+  chartWeight = safeChart(ctx, {
     type:'line',
     data:{ labels:list.map(w=>new Date(w.ts).toLocaleDateString('en-AU',{day:'2-digit',month:'short'})),
       datasets:[{ label:'Weight (kg)', data:list.map(w=>w.kg), borderColor:'#2bc4b4', backgroundColor:'rgba(43,196,180,.15)', fill:true, tension:.3, pointRadius:3 }] },
@@ -676,7 +676,7 @@ function renderWater(){
   const totals = days.map(d=>list.filter(w=>w.ts.slice(0,10)===d).reduce((s,w)=>s+w.ml,0));
   const ctx = document.getElementById('chart-water');
   if(chartWater) chartWater.destroy();
-  chartWater = new Chart(ctx, { type:'bar', data:{ labels:days.map(d=>d.slice(5)), datasets:[{label:'mL', data:totals, backgroundColor:'#67c9e8', borderRadius:4}] }, options: chartOpts('mL') });
+  chartWater = safeChart(ctx, { type:'bar', data:{ labels:days.map(d=>d.slice(5)), datasets:[{label:'mL', data:totals, backgroundColor:'#67c9e8', borderRadius:4}] }, options: chartOpts('mL') });
 }
 
 /* ---------- Activity ---------- */
@@ -718,6 +718,21 @@ function renderActivity(){
 /* ---------- helpers ---------- */
 function last7Days(){ const out=[]; for(let i=6;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); out.push(todayStr(d)); } return out; }
 function lastNDays(n){ const out=[]; for(let i=n-1;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); out.push(todayStr(d)); } return out; }
+function safeChart(canvas, config){
+  if(!canvas) return null;
+  if(typeof Chart === 'undefined'){
+    const card = canvas.closest('.card');
+    if(card && !card.querySelector('.chart-fallback-msg')) card.insertAdjacentHTML('beforeend', '<p class="muted chart-fallback-msg" style="margin-top:8px;">Charts didn\'t load — try fully closing and reopening the app.</p>');
+    return null;
+  }
+  try{
+    return new Chart(canvas, config);
+  }catch(e){
+    const card = canvas.closest('.card');
+    if(card && !card.querySelector('.chart-fallback-msg')) card.insertAdjacentHTML('beforeend', '<p class="muted chart-fallback-msg" style="margin-top:8px;">Couldn\'t draw this chart.</p>');
+    return null;
+  }
+}
 function chartOpts(unit){
   return { responsive:true, plugins:{ legend:{ labels:{ color:'#9fb3ac' } } },
     scales:{ x:{ ticks:{ color:'#9fb3ac' }, grid:{ color:'#283a35' } }, y:{ ticks:{ color:'#9fb3ac' }, grid:{ color:'#283a35' }, title:{ display:!!unit, text:unit, color:'#9fb3ac' } } } };
@@ -748,7 +763,7 @@ function renderDashboard(){
 
   const ctx1 = document.getElementById('chart-macros-today');
   if(chartMacrosToday) chartMacrosToday.destroy();
-  chartMacrosToday = new Chart(ctx1, {
+  chartMacrosToday = safeChart(ctx1, {
     type:'doughnut',
     data:{ labels:['Protein','Carbs','Fat'], datasets:[{ data:[totalP,totalC,totalF], backgroundColor:['#ff8a65','#ffcc66','#8aa6e0'], borderWidth:0 }] },
     options:{ plugins:{ legend:{ position:'bottom', labels:{ color:'#9fb3ac', boxWidth:10, font:{size:10} } } }, cutout:'65%' }
@@ -758,7 +773,7 @@ function renderDashboard(){
   const dayTotals = days.map(d=>food.filter(f=>f.ts.slice(0,10)===d).reduce((s,f)=>s+f.kj,0));
   const ctx2 = document.getElementById('chart-kj-week');
   if(chartKjWeek) chartKjWeek.destroy();
-  chartKjWeek = new Chart(ctx2, {
+  chartKjWeek = safeChart(ctx2, {
     type:'line',
     data:{ labels:days.map(d=>new Date(d).toLocaleDateString('en-AU',{weekday:'short'})), datasets:[{ label:'kJ', data:dayTotals, borderColor:'#2bc4b4', backgroundColor:'rgba(43,196,180,.15)', fill:true, tension:.3, pointRadius:3 }] },
     options: chartOpts('kJ')
@@ -853,24 +868,24 @@ function renderHistory(){
   const kjTotals = days.map(d=>food.filter(f=>f.ts.slice(0,10)===d).reduce((s,f)=>s+f.kj,0));
   const labels = days.map(d=>new Date(d).toLocaleDateString('en-AU',{day:'2-digit',month:'short'}));
   if(histKj) histKj.destroy();
-  histKj = new Chart(document.getElementById('hist-kj'), { type:'line', data:{ labels, datasets:[{label:'kJ', data:kjTotals, borderColor:'#2bc4b4', backgroundColor:'rgba(43,196,180,.15)', fill:true, tension:.25, pointRadius:2}] }, options: chartOpts('kJ') });
+  histKj = safeChart(document.getElementById('hist-kj'), { type:'line', data:{ labels, datasets:[{label:'kJ', data:kjTotals, borderColor:'#2bc4b4', backgroundColor:'rgba(43,196,180,.15)', fill:true, tension:.25, pointRadius:2}] }, options: chartOpts('kJ') });
 
   const rangeFood = food.filter(f=>days.includes(f.ts.slice(0,10)));
   const avgP = rangeFood.reduce((s,f)=>s+(f.protein||0),0)/Math.max(1,days.length);
   const avgC = rangeFood.reduce((s,f)=>s+(f.carbs||0),0)/Math.max(1,days.length);
   const avgF = rangeFood.reduce((s,f)=>s+(f.fat||0),0)/Math.max(1,days.length);
   if(histMacros) histMacros.destroy();
-  histMacros = new Chart(document.getElementById('hist-macros'), { type:'doughnut', data:{ labels:['Protein','Carbs','Fat'], datasets:[{data:[avgP,avgC,avgF], backgroundColor:['#ff8a65','#ffcc66','#8aa6e0'], borderWidth:0}] }, options:{ plugins:{legend:{position:'bottom', labels:{color:'#9fb3ac'}}}, cutout:'60%' } });
+  histMacros = safeChart(document.getElementById('hist-macros'), { type:'doughnut', data:{ labels:['Protein','Carbs','Fat'], datasets:[{data:[avgP,avgC,avgF], backgroundColor:['#ff8a65','#ffcc66','#8aa6e0'], borderWidth:0}] }, options:{ plugins:{legend:{position:'bottom', labels:{color:'#9fb3ac'}}}, cutout:'60%' } });
 
   const weights = DB.get(KEYS.weight).filter(w=>days.includes(w.ts.slice(0,10))).sort((a,b)=>new Date(a.ts)-new Date(b.ts));
   if(histWeight) histWeight.destroy();
-  histWeight = new Chart(document.getElementById('hist-weight'), { type:'line', data:{ labels: weights.map(w=>new Date(w.ts).toLocaleDateString('en-AU',{day:'2-digit',month:'short'})), datasets:[{label:'kg', data:weights.map(w=>w.kg), borderColor:'#c792ea', backgroundColor:'rgba(199,146,234,.15)', fill:true, tension:.3, pointRadius:3}] }, options: chartOpts('kg') });
+  histWeight = safeChart(document.getElementById('hist-weight'), { type:'line', data:{ labels: weights.map(w=>new Date(w.ts).toLocaleDateString('en-AU',{day:'2-digit',month:'short'})), datasets:[{label:'kg', data:weights.map(w=>w.kg), borderColor:'#c792ea', backgroundColor:'rgba(199,146,234,.15)', fill:true, tension:.3, pointRadius:3}] }, options: chartOpts('kg') });
 
   const acts = DB.get(KEYS.activity).filter(a=>days.includes(a.ts.slice(0,10)));
   const byType = {};
   acts.forEach(a=>{ byType[a.type]=(byType[a.type]||0)+1; });
   if(histActivity) histActivity.destroy();
-  histActivity = new Chart(document.getElementById('hist-activity'), { type:'bar', data:{ labels:Object.keys(byType), datasets:[{label:'Sessions', data:Object.values(byType), backgroundColor:'#67c9e8', borderRadius:4}] }, options: chartOpts('sessions') });
+  histActivity = safeChart(document.getElementById('hist-activity'), { type:'bar', data:{ labels:Object.keys(byType), datasets:[{label:'Sessions', data:Object.values(byType), backgroundColor:'#67c9e8', borderRadius:4}] }, options: chartOpts('sessions') });
 }
 
 /* ---------- export ---------- */
