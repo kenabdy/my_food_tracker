@@ -51,8 +51,13 @@ input,select,textarea{
   width:100%; padding:11px 12px; border-radius:10px; border:1px solid var(--border);
   background:var(--surface2); color:var(--text); font-size:1rem; font-family:inherit;
 }
+input[type=checkbox]{width:auto; height:18px;}
 label{font-size:.82rem; color:var(--text-dim); display:block; margin-bottom:4px;}
 .field{margin-bottom:12px;}
+.progress-track{background:var(--surface2); border-radius:999px; height:10px; overflow:hidden; border:1px solid var(--border);}
+.progress-fill{background:var(--teal); height:100%; border-radius:999px; transition:width .3s;}
+.progress-labels{display:flex; justify-content:space-between; font-size:.78rem; color:var(--text-dim); margin-top:6px;}
+.flag-item{background:rgba(255,204,102,.12); border:1px solid rgba(255,204,102,.3); border-radius:12px; padding:10px 12px; margin-bottom:8px; font-size:.88rem; line-height:1.4;}
 .btn{
   display:inline-flex; align-items:center; justify-content:center; gap:8px;
   padding:12px 16px; border-radius:12px; border:none; font-weight:600; font-size:.95rem;
@@ -130,6 +135,7 @@ canvas{max-width:100%;}
   <!-- DASHBOARD -->
   <section id="view-dashboard" class="view active">
     <div id="dashboard-banner"></div>
+    <div id="goals-banner"></div>
 
     <div class="card">
       <div class="section-title"><h2>Today</h2><span class="muted" id="today-date"></span></div>
@@ -144,16 +150,16 @@ canvas{max-width:100%;}
     </div>
 
     <div class="card">
-      <div class="section-title"><h3>Today's food</h3></div>
+      <div class="section-title"><h3>Today's food</h3><button class="btn secondary" data-goto="food">+ Add food</button></div>
       <div id="today-food-list" class="muted">Nothing logged yet.</div>
     </div>
 
     <div class="grid2">
-      <div class="card tappable" data-goto="water">
+      <div class="card tappable" data-goto="food" data-goto-sub="water">
         <div class="muted">Water today</div>
         <div class="big-number"><span id="today-water">0</span> <span style="font-size:1rem;">mL</span></div>
       </div>
-      <div class="card tappable" data-goto="weight">
+      <div class="card tappable" data-goto="goals" data-goto-sub="weight">
         <div class="muted">Latest weight</div>
         <div class="big-number"><span id="today-weight">–</span> <span style="font-size:1rem;">kg</span></div>
       </div>
@@ -175,7 +181,9 @@ canvas{max-width:100%;}
     <h2>Add food</h2>
     <div class="chip-row" style="margin-bottom:14px;">
       <button class="chip active" data-foodtab="search">Search</button>
+      <button class="chip" data-foodtab="myfoods">My foods</button>
       <button class="chip" data-foodtab="scan">Scan barcode</button>
+      <button class="chip" data-foodtab="water">Water</button>
       <button class="chip" data-foodtab="manual">Not found / manual</button>
     </div>
 
@@ -185,10 +193,27 @@ canvas{max-width:100%;}
       <div class="search-hits" id="food-search-results" style="margin-top:12px;"></div>
     </div>
 
+    <div id="food-myfoods" class="food-panel" style="display:none;">
+      <p class="muted">Your saved meals and snacks. Tap one to log it instantly.</p>
+      <div id="myfoods-list"></div>
+    </div>
+
     <div id="food-scan" class="food-panel" style="display:none;">
       <div class="scan-box"><div id="reader"></div></div>
       <p class="muted">Hold the barcode flat and level, filling the wide box, about 10-15cm away and well lit. Needs camera permission and only works once this page is hosted on its own https:// address (not inside Claude).</p>
       <div id="scan-result"></div>
+    </div>
+
+    <div id="food-water" class="food-panel" style="display:none;">
+      <div class="card">
+        <div class="big-number" style="text-align:center; margin-bottom:12px;"><span id="water-today-big">0</span> mL today</div>
+        <div class="chip-row" style="justify-content:center;">
+          <button class="btn secondary" data-water="250">+250 mL</button>
+          <button class="btn secondary" data-water="500">+500 mL</button>
+          <button class="btn secondary" data-water="1000">+1 L</button>
+        </div>
+      </div>
+      <div class="card"><canvas id="chart-water"></canvas></div>
     </div>
 
     <div id="food-manual" class="food-panel" style="display:none;">
@@ -201,38 +226,6 @@ canvas{max-width:100%;}
       <div class="field"><label>Or enter kilojoules directly</label><input id="manual-kj" type="number" placeholder="kJ for this serving" /></div>
       <button class="btn block" id="manual-direct-add-btn">Add directly</button>
     </div>
-  </section>
-
-  <!-- MY FOODS -->
-  <section id="view-myfoods" class="view">
-    <h2>My foods</h2>
-    <p class="muted">Your saved meals and snacks. Tap one to log it instantly.</p>
-    <div id="myfoods-list"></div>
-  </section>
-
-  <!-- WEIGHT -->
-  <section id="view-weight" class="view">
-    <h2>Weight</h2>
-    <div class="card">
-      <div class="field"><label>Weight (kg)</label><input id="weight-input" type="number" step="0.1" placeholder="e.g. 105.8" /></div>
-      <button class="btn block" id="weight-add-btn">Log weight</button>
-    </div>
-    <div class="card"><canvas id="chart-weight"></canvas></div>
-    <div class="card"><div id="weight-list"></div></div>
-  </section>
-
-  <!-- WATER -->
-  <section id="view-water" class="view">
-    <h2>Water</h2>
-    <div class="card">
-      <div class="big-number" style="text-align:center; margin-bottom:12px;"><span id="water-today-big">0</span> mL today</div>
-      <div class="chip-row" style="justify-content:center;">
-        <button class="btn secondary" data-water="250">+250 mL</button>
-        <button class="btn secondary" data-water="500">+500 mL</button>
-        <button class="btn secondary" data-water="1000">+1 L</button>
-      </div>
-    </div>
-    <div class="card"><canvas id="chart-water"></canvas></div>
   </section>
 
   <!-- ACTIVITY -->
@@ -257,75 +250,147 @@ canvas{max-width:100%;}
     <div class="card"><div id="activity-list"></div></div>
   </section>
 
-  <!-- HISTORY -->
-  <section id="view-history" class="view">
-    <h2>History &amp; trends</h2>
+  <!-- GOALS -->
+  <section id="view-goals" class="view">
+    <h2>Goals</h2>
     <div class="chip-row" style="margin-bottom:14px;">
-      <button class="chip active" data-range="7">7 days</button>
-      <button class="chip" data-range="30">30 days</button>
-      <button class="chip" data-range="90">90 days</button>
+      <button class="chip active" data-goalstab="goals">Goals</button>
+      <button class="chip" data-goalstab="weight">Weight</button>
+      <button class="chip" data-goalstab="trends">Trends</button>
     </div>
-    <div class="card"><h3>Kilojoules</h3><canvas id="hist-kj"></canvas></div>
-    <div class="card"><h3>Average macros</h3><canvas id="hist-macros" height="160"></canvas></div>
-    <div class="card"><h3>Weight</h3><canvas id="hist-weight"></canvas></div>
-    <div class="card"><h3>Activity sessions</h3><canvas id="hist-activity"></canvas></div>
+
+    <div id="goals-goals" class="goals-panel">
+      <p class="muted">Set your own targets and track progress. The safety notes below use general public-health guidelines, not personalised medical advice — see your GP or dietitian for anything specific to you.</p>
+
+      <div class="card">
+        <h3>Weight goal</h3>
+        <div class="field"><label>Target weight (kg)</label><input id="goal-weight-target" type="number" step="0.1" placeholder="e.g. 95" /></div>
+        <div class="field"><label>Timeframe (weeks)</label><input id="goal-weight-weeks" type="number" step="1" placeholder="e.g. 10" /></div>
+        <div class="field"><label>Your maintenance level (kJ/day, optional)</label><input id="goal-maintenance-kj" type="number" step="50" placeholder="Leave blank to estimate from your logs" /></div>
+        <button class="btn secondary block" id="goal-weight-save-btn">Save target</button>
+        <div id="goal-weight-progress" style="margin-top:14px;"></div>
+        <div id="goal-weight-plan" style="margin-top:14px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>Water goal</h3>
+        <div class="field"><label>Daily target (mL)</label><input id="goal-water-target" type="number" step="50" /></div>
+        <button class="btn secondary block" id="goal-water-save-btn">Save target</button>
+        <div id="goal-water-progress" style="margin-top:14px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>Activity goal</h3>
+        <div class="field"><label>Weekly target (minutes)</label><input id="goal-activity-target" type="number" step="5" /></div>
+        <button class="btn secondary block" id="goal-activity-save-btn">Save target</button>
+        <div id="goal-activity-progress" style="margin-top:14px;"></div>
+      </div>
+
+      <div class="card">
+        <h3>Today's check-in</h3>
+        <label class="row" style="gap:8px; align-items:center; margin-bottom:12px; cursor:pointer;">
+          <input type="checkbox" id="goal-fast-toggle" />
+          <span>Mark today as a planned fast (skips the low-energy flag for today)</span>
+        </label>
+        <div id="goal-flags"></div>
+      </div>
+    </div>
+
+    <div id="goals-weight" class="goals-panel" style="display:none;">
+      <div class="card">
+        <div class="field"><label>Weight (kg)</label><input id="weight-input" type="number" step="0.1" placeholder="e.g. 105.8" /></div>
+        <button class="btn block" id="weight-add-btn">Log weight</button>
+      </div>
+      <div class="card"><canvas id="chart-weight"></canvas></div>
+      <div class="card"><div id="weight-list"></div></div>
+    </div>
+
+    <div id="goals-trends" class="goals-panel" style="display:none;">
+      <div class="chip-row" style="margin-bottom:14px;">
+        <button class="chip active" data-range="7">7 days</button>
+        <button class="chip" data-range="30">30 days</button>
+        <button class="chip" data-range="90">90 days</button>
+      </div>
+      <div class="card"><h3>Kilojoules</h3><canvas id="hist-kj"></canvas></div>
+      <div class="card"><h3>Average macros</h3><canvas id="hist-macros" height="160"></canvas></div>
+      <div class="card"><h3>Weight</h3><canvas id="hist-weight"></canvas></div>
+      <div class="card"><h3>Activity sessions</h3><canvas id="hist-activity"></canvas></div>
+    </div>
   </section>
 
-  <!-- REFERENCE -->
-  <section id="view-reference" class="view">
-    <h2>Reference guide</h2>
-    <p class="muted">General public dietary information to cross-reference against what the app shows you. This is general guidance, not personalised medical or dietetic advice — your GP and any dietitian you see should always take priority.</p>
-
-    <div class="card ref-block">
-      <h3>Australian Dietary Guidelines (NHMRC)</h3>
-      <p>Build meals mainly from the five core food groups: vegetables and legumes, fruit, grain foods (mostly wholegrain), lean meats/poultry/fish/eggs/tofu/nuts/legumes, and reduced-fat dairy. "Discretionary" foods — the kind most people mean by "junk" (fried food, confectionery, cakes, sugary drinks, processed/fatty meats) — are recommended only sometimes and in small amounts, not as a daily default.</p>
-      <p class="source-note">Source: National Health and Medical Research Council, Australian Dietary Guidelines.</p>
-    </div>
-
-    <div class="card ref-block">
-      <h3>Glycemic Index (GI) basics</h3>
-      <p>GI ranks how quickly a carbohydrate food raises blood glucose. Low-GI foods (most legumes, oats, many fruits, grainy breads, pasta) are digested more slowly; high-GI foods (white bread, many breakfast cereals, white rice, potatoes) raise glucose faster. Choosing more low-to-moderate GI foods, especially alongside protein or fibre, is a commonly recommended approach for people managing blood glucose — worth discussing with your GP or a dietitian for what's right for you specifically.</p>
-      <p class="source-note">Source: Glycemic Index Foundation (GI Foundation), Australia.</p>
-    </div>
-
-    <div class="card ref-block">
-      <h3>Reading the numbers in this app</h3>
-      <p>Kilojoules (kJ) are the primary Australian food-energy unit; this app shows kilocalories (kcal) in brackets since 1 kcal ≈ 4.184 kJ, to help while you're still getting a feel for kJ. Sugar, sodium and fibre are shown per serving where the database provides them.</p>
-    </div>
-  </section>
-
-  <!-- EXPORT -->
+  <!-- MORE -->
   <section id="view-export" class="view">
-    <h2>Export your data</h2>
-    <p class="muted">Everything you've logged, out as a file you can keep, back up, or bring to an appointment.</p>
-    <div class="card">
-      <div class="field">
-        <label>Format</label>
-        <select id="export-format"><option value="csv">CSV (opens in Excel/Sheets)</option><option value="pdf">PDF (readable summary)</option></select>
-      </div>
-      <div class="field">
-        <label>Include</label>
-        <div class="chip-row">
-          <button class="chip active" data-exp="food">Food</button>
-          <button class="chip active" data-exp="weight">Weight</button>
-          <button class="chip active" data-exp="water">Water</button>
-          <button class="chip active" data-exp="activity">Activity</button>
+    <h2>More</h2>
+    <div class="chip-row" style="margin-bottom:14px;">
+      <button class="chip active" data-moretab="more">More</button>
+      <button class="chip" data-moretab="guide">Guide</button>
+    </div>
+
+    <div id="more-more" class="more-panel">
+      <h3>Export your data</h3>
+      <p class="muted">Everything you've logged, out as a file you can keep, back up, or bring to an appointment.</p>
+      <div class="card">
+        <div class="field">
+          <label>Format</label>
+          <select id="export-format"><option value="csv">CSV (opens in Excel/Sheets)</option><option value="pdf">PDF (readable summary)</option></select>
         </div>
+        <div class="field">
+          <label>Include</label>
+          <div class="chip-row">
+            <button class="chip active" data-exp="food">Food</button>
+            <button class="chip active" data-exp="weight">Weight</button>
+            <button class="chip active" data-exp="water">Water</button>
+            <button class="chip active" data-exp="activity">Activity</button>
+          </div>
+        </div>
+        <button class="btn block" id="export-btn">Export</button>
       </div>
-      <button class="btn block" id="export-btn">Export</button>
+
+      <div class="card">
+        <h3>Settings &amp; reminders</h3>
+        <div class="field"><label>Morning reminder</label><input id="reminder-morning" type="time" value="08:00" /></div>
+        <div class="field"><label>Evening reminder</label><input id="reminder-evening" type="time" value="19:00" /></div>
+        <button class="btn secondary block" id="reminders-enable-btn">Turn on reminders</button>
+        <p class="muted" style="margin-top:8px;">Reminders are best-effort — Android may delay or skip them while the app is closed to save battery. You'll always see a banner on the dashboard too whenever you open the app and haven't logged anything yet that day.</p>
+      </div>
+
+      <div class="card">
+        <h3>Danger zone</h3>
+        <button class="btn danger block" id="clear-data-btn">Erase all my data</button>
+      </div>
     </div>
 
-    <div class="card">
-      <h3>Settings &amp; reminders</h3>
-      <div class="field"><label>Morning reminder</label><input id="reminder-morning" type="time" value="08:00" /></div>
-      <div class="field"><label>Evening reminder</label><input id="reminder-evening" type="time" value="19:00" /></div>
-      <button class="btn secondary block" id="reminders-enable-btn">Turn on reminders</button>
-      <p class="muted" style="margin-top:8px;">Reminders are best-effort — Android may delay or skip them while the app is closed to save battery. You'll always see a banner on the dashboard too whenever you open the app and haven't logged anything yet that day.</p>
-    </div>
+    <div id="more-guide" class="more-panel" style="display:none;">
+      <p class="muted">General public dietary information to cross-reference against what the app shows you. This is general guidance, not personalised medical or dietetic advice — your GP and any dietitian you see should always take priority.</p>
 
-    <div class="card">
-      <h3>Danger zone</h3>
-      <button class="btn danger block" id="clear-data-btn">Erase all my data</button>
+      <div class="card ref-block">
+        <h3>Australian Dietary Guidelines (NHMRC)</h3>
+        <p>Build meals mainly from the five core food groups: vegetables and legumes, fruit, grain foods (mostly wholegrain), lean meats/poultry/fish/eggs/tofu/nuts/legumes, and reduced-fat dairy. "Discretionary" foods — the kind most people mean by "junk" (fried food, confectionery, cakes, sugary drinks, processed/fatty meats) — are recommended only sometimes and in small amounts, not as a daily default.</p>
+        <p class="source-note">Source: National Health and Medical Research Council, Australian Dietary Guidelines.</p>
+      </div>
+
+      <div class="card ref-block">
+        <h3>Glycemic Index (GI) basics</h3>
+        <p>GI ranks how quickly a carbohydrate food raises blood glucose. Low-GI foods (most legumes, oats, many fruits, grainy breads, pasta) are digested more slowly; high-GI foods (white bread, many breakfast cereals, white rice, potatoes) raise glucose faster. Choosing more low-to-moderate GI foods, especially alongside protein or fibre, is a commonly recommended approach for people managing blood glucose — worth discussing with your GP or a dietitian for what's right for you specifically.</p>
+        <p class="source-note">Source: Glycemic Index Foundation (GI Foundation), Australia.</p>
+      </div>
+
+      <div class="card ref-block">
+        <h3>Reading the numbers in this app</h3>
+        <p>Kilojoules (kJ) are the primary Australian food-energy unit; this app shows kilocalories (kcal) in brackets since 1 kcal ≈ 4.184 kJ, to help while you're still getting a feel for kJ. Sugar, sodium and fibre are shown per serving where the database provides them.</p>
+      </div>
+
+      <div class="card ref-block">
+        <h3>The general guidelines behind your Goals tab</h3>
+        <p><strong>Water:</strong> around 2.6 L/day of fluids (about 10 cups) for adult men 19–70.</p>
+        <p><strong>Activity:</strong> 150–300 minutes/week of moderate-intensity activity (or 75–150 minutes vigorous) for adults.</p>
+        <p><strong>Safe weight-loss pace:</strong> roughly 0.5–1 kg/week is the commonly cited safe general range; faster than that is flagged as worth mentioning to your GP.</p>
+        <p><strong>Energy needed per kg lost:</strong> the Weight goal's daily kilojoule target uses the commonly cited rule of thumb that about 32,200 kJ (7,700 kcal) of cumulative deficit is needed per kilogram of fat lost. It's a widely used estimate, not an exact figure — actual deficits needed vary by individual body composition.</p>
+        <p><strong>Carbohydrates:</strong> 45–65% of daily energy intake (Acceptable Macronutrient Distribution Range).</p>
+        <p><strong>Sugar:</strong> under 10% of daily energy from free sugars, with under 5% suggested for extra benefit. This app checks against total sugars from the food database (not specifically "free/added" sugars, which aren't always separated out), so treat it as an approximate guide.</p>
+        <p>These are general population figures, not personalised targets — they're here so the flags you see make sense, and so you can cross-reference them yourself.</p>
+        <p class="source-note">Sources: NHMRC Nutrient Reference Values for Australia and New Zealand (water, carbohydrate AMDR); Australian Government Department of Health and Aged Care, Physical Activity and Sedentary Behaviour Guidelines (adults 18–64); World Health Organization, Guideline: Sugars intake for adults and children (2015); International Journal of Obesity (2008) on energy deficit required per unit weight loss (~32.2 MJ/kg).</p>
+      </div>
     </div>
   </section>
 
@@ -337,14 +402,10 @@ canvas{max-width:100%;}
 
 <nav class="tabbar">
   <div class="inner">
-    <button class="tab-btn active" data-view="dashboard"><span class="ic">🏠</span>Today</button>
+    <button class="tab-btn active" data-view="dashboard"><span class="ic">🏠</span>Home</button>
     <button class="tab-btn" data-view="food"><span class="ic">🍽️</span>Add food</button>
-    <button class="tab-btn" data-view="myfoods"><span class="ic">⭐</span>My foods</button>
-    <button class="tab-btn" data-view="weight"><span class="ic">⚖️</span>Weight</button>
-    <button class="tab-btn" data-view="water"><span class="ic">💧</span>Water</button>
+    <button class="tab-btn" data-view="goals"><span class="ic">🎯</span>Goals</button>
     <button class="tab-btn" data-view="activity"><span class="ic">🚶</span>Activity</button>
-    <button class="tab-btn" data-view="history"><span class="ic">📈</span>Trends</button>
-    <button class="tab-btn" data-view="reference"><span class="ic">📖</span>Guide</button>
     <button class="tab-btn" data-view="export"><span class="ic">⚙️</span>More</button>
   </div>
 </nav>
@@ -356,7 +417,10 @@ const DB = {
   set(key, val){ try{ localStorage.setItem(key, JSON.stringify(val)); }catch(e){} },
   getObj(key, fallback){ try{ return Object.assign({}, fallback, JSON.parse(localStorage.getItem(key))||{}); }catch(e){ return fallback; } }
 };
-const KEYS = { food:'ddt_food', myfoods:'ddt_myfoods', weight:'ddt_weight', water:'ddt_water', activity:'ddt_activity', settings:'ddt_settings' };
+const KEYS = { food:'ddt_food', myfoods:'ddt_myfoods', weight:'ddt_weight', water:'ddt_water', activity:'ddt_activity', settings:'ddt_settings', goals:'ddt_goals' };
+const GOALS_DEFAULT = { weightTarget:null, weightStart:null, weightWeeks:null, maintenanceKj:null, waterTarget:2600, activityWeeklyTarget:150, fastDays:[] };
+function getGoals(){ return DB.getObj(KEYS.goals, GOALS_DEFAULT); }
+function setGoals(g){ DB.set(KEYS.goals, g); }
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 function todayStr(d=new Date()){ return d.toISOString().slice(0,10); }
 function fmtKcal(kj){ return Math.round(kj/4.184); }
@@ -371,7 +435,7 @@ function toast(msg){
 }
 
 /* ---------- nav ---------- */
-function showView(view){
+function showView(view, subview){
   const btn = document.querySelector('.tab-btn[data-view="'+view+'"]');
   if(!btn) return;
   document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
@@ -379,24 +443,30 @@ function showView(view){
   document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
   document.getElementById('view-'+view).classList.add('active');
   if(view==='dashboard') renderDashboard();
-  if(view==='myfoods') renderMyFoods();
-  if(view==='weight') renderWeight();
-  if(view==='water') renderWater();
   if(view==='activity') renderActivity();
-  if(view==='history') renderHistory();
+  if(view==='food') selectSubTab('food', subview || 'search');
+  if(view==='goals') selectSubTab('goals', subview || 'goals');
+  if(view==='export') selectSubTab('export', subview || 'more');
   try{ localStorage.setItem('ddt_last_view', view); }catch(e){}
   document.querySelector('.scroll-area').scrollTop = 0;
+}
+function selectSubTab(view, sub){
+  const attrMap = { food:'data-foodtab', goals:'data-goalstab', export:'data-moretab' };
+  const attr = attrMap[view];
+  if(!attr) return;
+  const btn = document.querySelector('['+attr+'="'+sub+'"]');
+  if(btn) btn.click();
 }
 document.querySelectorAll('.tab-btn').forEach(btn=>{
   btn.addEventListener('click', ()=>showView(btn.dataset.view));
 });
 document.querySelectorAll('[data-goto]').forEach(el=>{
-  el.addEventListener('click', ()=>showView(el.dataset.goto));
+  el.addEventListener('click', ()=>showView(el.dataset.goto, el.dataset.gotoSub));
 });
 
 /* ---------- Swipe left/right between tabs ---------- */
 (function(){
-  const TAB_ORDER = ['dashboard','food','myfoods','weight','water','activity','history','reference','export'];
+  const TAB_ORDER = ['dashboard','food','goals','activity','export'];
   const scrollArea = document.querySelector('.scroll-area');
   if(!scrollArea) return;
   let startX = 0, startY = 0, startTime = 0, skip = false;
@@ -428,7 +498,7 @@ document.querySelectorAll('[data-goto]').forEach(el=>{
   }, {passive:true});
 })();
 
-/* ---------- food panels (search/scan/manual) ---------- */
+/* ---------- food panels (search/my foods/scan/water/manual) ---------- */
 document.querySelectorAll('[data-foodtab]').forEach(chip=>{
   chip.addEventListener('click', ()=>{
     document.querySelectorAll('[data-foodtab]').forEach(c=>c.classList.remove('active'));
@@ -437,6 +507,31 @@ document.querySelectorAll('[data-foodtab]').forEach(chip=>{
     document.getElementById('food-'+chip.dataset.foodtab).style.display='block';
     if(chip.dataset.foodtab==='scan') startScanner();
     else stopScanner();
+    if(chip.dataset.foodtab==='myfoods') renderMyFoods();
+    if(chip.dataset.foodtab==='water') renderWater();
+  });
+});
+
+/* ---------- goals panels (goals/weight/trends) ---------- */
+document.querySelectorAll('[data-goalstab]').forEach(chip=>{
+  chip.addEventListener('click', ()=>{
+    document.querySelectorAll('[data-goalstab]').forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+    document.querySelectorAll('.goals-panel').forEach(p=>p.style.display='none');
+    document.getElementById('goals-'+chip.dataset.goalstab).style.display='block';
+    if(chip.dataset.goalstab==='goals') renderGoals();
+    if(chip.dataset.goalstab==='weight') renderWeight();
+    if(chip.dataset.goalstab==='trends') renderHistory();
+  });
+});
+
+/* ---------- more panels (more/guide) ---------- */
+document.querySelectorAll('[data-moretab]').forEach(chip=>{
+  chip.addEventListener('click', ()=>{
+    document.querySelectorAll('[data-moretab]').forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active');
+    document.querySelectorAll('.more-panel').forEach(p=>p.style.display='none');
+    document.getElementById('more-'+chip.dataset.moretab).style.display='block';
   });
 });
 
@@ -749,6 +844,279 @@ function renderActivity(){
     : '<p class="muted">No activity logged this week yet.</p>';
 }
 
+/* ---------- Goals ---------- */
+document.getElementById('goal-weight-save-btn').addEventListener('click', ()=>{
+  const val = parseFloat(document.getElementById('goal-weight-target').value);
+  if(!val){ toast('Enter a target weight'); return; }
+  const weeksVal = parseFloat(document.getElementById('goal-weight-weeks').value);
+  const maintVal = parseFloat(document.getElementById('goal-maintenance-kj').value);
+  const goals = getGoals();
+  goals.weightTarget = val;
+  goals.weightWeeks = weeksVal > 0 ? weeksVal : null;
+  goals.maintenanceKj = maintVal > 0 ? maintVal : null;
+  if(goals.weightStart == null){
+    const weights = DB.get(KEYS.weight).slice().sort((a,b)=>new Date(a.ts)-new Date(b.ts));
+    goals.weightStart = weights.length ? weights[0].kg : val;
+  }
+  setGoals(goals);
+  toast('Target saved');
+  renderGoals(); renderDashboard();
+});
+document.getElementById('goal-water-save-btn').addEventListener('click', ()=>{
+  const val = parseInt(document.getElementById('goal-water-target').value);
+  if(!val){ toast('Enter a daily target'); return; }
+  const goals = getGoals();
+  goals.waterTarget = val;
+  setGoals(goals);
+  toast('Target saved');
+  renderGoals();
+});
+document.getElementById('goal-activity-save-btn').addEventListener('click', ()=>{
+  const val = parseInt(document.getElementById('goal-activity-target').value);
+  if(!val){ toast('Enter a weekly target'); return; }
+  const goals = getGoals();
+  goals.activityWeeklyTarget = val;
+  setGoals(goals);
+  toast('Target saved');
+  renderGoals();
+});
+document.getElementById('goal-fast-toggle').addEventListener('change', (e)=>{
+  const goals = getGoals();
+  const today = todayStr();
+  goals.fastDays = goals.fastDays || [];
+  if(e.target.checked){
+    if(!goals.fastDays.includes(today)) goals.fastDays.push(today);
+  } else {
+    goals.fastDays = goals.fastDays.filter(d=>d!==today);
+  }
+  goals.fastDays = goals.fastDays.slice(-30);
+  setGoals(goals);
+  renderGoals(); renderDashboard();
+});
+
+function computeWeightRateFlag(weights){
+  // weights sorted ascending by ts. Looks for an earlier entry 3-10 days back
+  // (closest to 7) to estimate a kg/week rate without over-reacting to single-day noise.
+  if(weights.length < 2) return null;
+  const latest = weights[weights.length-1];
+  const latestDate = new Date(latest.ts);
+  let best = null, bestDiff = Infinity;
+  for(let i=weights.length-2; i>=0; i--){
+    const days = (latestDate - new Date(weights[i].ts)) / 86400000;
+    if(days < 3) continue;
+    if(days > 10) break;
+    const diff = Math.abs(days-7);
+    if(diff < bestDiff){ bestDiff = diff; best = { entry: weights[i], days }; }
+  }
+  if(!best) return null;
+  const kgChange = best.entry.kg - latest.kg; // positive = loss
+  const perWeek = kgChange / (best.days/7);
+  if(perWeek > 1.0) return { rateKgPerWeek: perWeek };
+  return null;
+}
+function estimateMaintenanceKj(){
+  // Back-calculates an implied maintenance level from actual logged intake vs actual
+  // weight change, using up to the last 28 days (needs at least 10 days of spread
+  // between the oldest and newest weight entry in that window to be reliable).
+  const weights = DB.get(KEYS.weight).slice().sort((a,b)=>new Date(a.ts)-new Date(b.ts));
+  if(weights.length < 2) return null;
+  const latest = weights[weights.length-1];
+  const latestDate = new Date(latest.ts);
+  const cutoff = new Date(latestDate); cutoff.setDate(cutoff.getDate()-28);
+  let earliest = weights[0];
+  for(const w of weights){ if(new Date(w.ts) >= cutoff){ earliest = w; break; } }
+  const days = (latestDate - new Date(earliest.ts)) / 86400000;
+  if(days < 10) return null;
+  const weightChangeKg = latest.kg - earliest.kg; // negative = loss over the window
+  const food = DB.get(KEYS.food).filter(f=>{
+    const t = new Date(f.ts);
+    return t >= new Date(earliest.ts) && t <= latestDate;
+  });
+  if(!food.length) return null;
+  const avgDailyKj = food.reduce((s,f)=>s+f.kj,0) / days;
+  const maintenance = avgDailyKj - (weightChangeKg*32200)/days;
+  if(!isFinite(maintenance) || maintenance <= 0) return null;
+  return { maintenance, days: Math.round(days) };
+}
+function computeWeightPlan(){
+  const goals = getGoals();
+  if(!goals.weightTarget || !goals.weightWeeks) return null;
+  const weights = DB.get(KEYS.weight).slice().sort((a,b)=>new Date(a.ts)-new Date(b.ts));
+  if(!weights.length) return null;
+  const current = weights[weights.length-1].kg;
+  const remaining = goals.weightTarget - current; // negative = still need to lose
+  if(Math.abs(remaining) < 0.05) return null;
+  const weeklyChangeKg = remaining / goals.weightWeeks; // negative = loss/week
+  const dailyDeficitKj = -(weeklyChangeKg*32200)/7; // positive = deficit needed, negative = surplus needed
+  let maintenance = goals.maintenanceKj || null;
+  let maintenanceSource = 'the level you entered';
+  if(!maintenance){
+    const est = estimateMaintenanceKj();
+    if(est){ maintenance = est.maintenance; maintenanceSource = `estimated from your last ${est.days} days of logs`; }
+  }
+  const dailyTargetKj = maintenance!=null ? maintenance - dailyDeficitKj : null;
+  return {
+    weeklyChangeKg, dailyDeficitKj, maintenance, maintenanceSource, dailyTargetKj,
+    unsafePace: Math.abs(weeklyChangeKg) > 1.0,
+    tooLow: dailyTargetKj!=null && dailyTargetKj < 6000
+  };
+}
+function computeGoalFlags(){
+  const flags = [];
+  const goals = getGoals();
+  const today = todayStr();
+  const isFastDay = (goals.fastDays||[]).includes(today);
+
+  const weights = DB.get(KEYS.weight).slice().sort((a,b)=>new Date(a.ts)-new Date(b.ts));
+  const rateFlag = computeWeightRateFlag(weights);
+  if(rateFlag){
+    flags.push({ key:'rapid-loss', text:`Your weight's dropped about ${rateFlag.rateKgPerWeek.toFixed(1)} kg/week recently — faster than the general safe guideline of 0.5–1 kg/week. Worth mentioning to your GP if it keeps up.` });
+  }
+
+  const plan = computeWeightPlan();
+  if(plan && plan.unsafePace){
+    flags.push({ key:'plan-pace', text:`Your weight goal's timeframe works out to about ${Math.abs(plan.weeklyChangeKg).toFixed(1)} kg/week — faster than the general safe guideline of 0.5–1 kg/week. A longer timeframe would be gentler.` });
+  }
+  if(plan && plan.tooLow){
+    flags.push({ key:'plan-too-low', text:`The daily kilojoule target that goal works out to is quite low — worth checking with your GP or a dietitian before aiming this low.` });
+  }
+
+  const food = DB.get(KEYS.food).filter(f=>f.ts.slice(0,10)===today);
+  const totalKj = food.reduce((s,f)=>s+f.kj,0);
+  const totalCarbs = food.reduce((s,f)=>s+(f.carbs||0),0);
+  const totalSugar = food.reduce((s,f)=>s+(f.sugar||0),0);
+  const hour = new Date().getHours();
+
+  if(!isFastDay && hour>=18 && totalKj>0 && totalKj<5000){
+    flags.push({ key:'low-kj', text:`Today's logged total is under 5,000 kJ (about 1,200 kcal) — a general caution point for an unplanned low-energy day. If this wasn't a planned fast, worth keeping an eye on.` });
+  }
+  if(totalKj>=2000){
+    const carbPct = (totalCarbs*17/totalKj)*100;
+    if(carbPct<45 || carbPct>65){
+      flags.push({ key:'carb-range', text:`Carbs made up about ${Math.round(carbPct)}% of today's energy — outside the general 45–65% guideline range.` });
+    }
+    const sugarPct = (totalSugar*17/totalKj)*100;
+    if(sugarPct>10){
+      flags.push({ key:'sugar-high', text:`Sugar made up about ${Math.round(sugarPct)}% of today's energy — above the general guideline of under 10%.` });
+    }
+  }
+  return flags;
+}
+function renderWeightGoalCard(){
+  const goals = getGoals();
+  const input = document.getElementById('goal-weight-target');
+  if(document.activeElement !== input) input.value = goals.weightTarget ?? '';
+  const weeksInput = document.getElementById('goal-weight-weeks');
+  if(document.activeElement !== weeksInput) weeksInput.value = goals.weightWeeks ?? '';
+  const maintInput = document.getElementById('goal-maintenance-kj');
+  if(document.activeElement !== maintInput) maintInput.value = goals.maintenanceKj ?? '';
+  const wrap = document.getElementById('goal-weight-progress');
+  const planWrap = document.getElementById('goal-weight-plan');
+  const weights = DB.get(KEYS.weight).slice().sort((a,b)=>new Date(a.ts)-new Date(b.ts));
+  if(!weights.length){ wrap.innerHTML = '<p class="muted">Log a weight entry first to start tracking progress.</p>'; planWrap.innerHTML=''; return; }
+  const current = weights[weights.length-1].kg;
+  if(!goals.weightTarget){ wrap.innerHTML = '<p class="muted">Set a target weight above to see your progress.</p>'; planWrap.innerHTML=''; return; }
+  const start = goals.weightStart ?? weights[0].kg;
+  const target = goals.weightTarget;
+  let pct = (target===start) ? 100 : ((current-start)/(target-start))*100;
+  pct = Math.max(0, Math.min(100, pct));
+  const remaining = Math.abs(target-current);
+  let etaHtml;
+  if(remaining < 0.05){
+    etaHtml = '<p style="margin-top:10px;"><strong>You\'ve reached your target!</strong></p>';
+  } else {
+    const weeksFast = remaining/1, weeksSlow = remaining/0.5;
+    const dateFast = new Date(); dateFast.setDate(dateFast.getDate()+Math.round(weeksFast*7));
+    const dateSlow = new Date(); dateSlow.setDate(dateSlow.getDate()+Math.round(weeksSlow*7));
+    const fmt = d=>d.toLocaleDateString('en-AU',{month:'short', year:'numeric'});
+    etaHtml = `<p class="muted" style="margin-top:10px;">At a general safe pace of 0.5–1 kg/week, that's roughly ${Math.round(weeksFast)}–${Math.round(weeksSlow)} weeks away (around ${fmt(dateFast)} to ${fmt(dateSlow)}).</p>`;
+  }
+  wrap.innerHTML = `
+    <div class="progress-track"><div class="progress-fill" style="width:${pct}%;"></div></div>
+    <div class="progress-labels"><span>${start.toFixed(1)} kg start</span><span>${current.toFixed(1)} kg now</span><span>${target.toFixed(1)} kg target</span></div>
+    ${etaHtml}`;
+
+  if(!goals.weightWeeks){
+    planWrap.innerHTML = '<p class="muted">Add a timeframe above to work out a daily kilojoule target.</p>';
+    return;
+  }
+  const plan = computeWeightPlan();
+  if(!plan){
+    planWrap.innerHTML = '';
+    return;
+  }
+  const direction = plan.weeklyChangeKg < 0 ? 'lose' : 'gain';
+  const absWeekly = Math.abs(plan.weeklyChangeKg).toFixed(2);
+  const absDeficit = Math.round(Math.abs(plan.dailyDeficitKj));
+  const deficitWord = plan.dailyDeficitKj >= 0 ? 'deficit' : 'surplus';
+  let planHtml = `<h3>Your daily kilojoule target</h3>
+    <p>To ${direction} about ${absWeekly} kg/week and hit your target in ${goals.weightWeeks} weeks, you need a daily ${deficitWord} of roughly <strong>${absDeficit} kJ</strong> (using the commonly cited ~32,200 kJ per kg rule of thumb).</p>`;
+  if(plan.maintenance != null){
+    if(plan.dailyTargetKj <= 0){
+      planHtml += `<p>Your maintenance level looks like about <strong>${Math.round(plan.maintenance)} kJ/day</strong> (${plan.maintenanceSource}) — that's not enough to reach this pace safely at all, even eating nothing. This timeframe isn't achievable safely; try a longer one.</p>`;
+    } else {
+      planHtml += `<p>Your maintenance level looks like about <strong>${Math.round(plan.maintenance)} kJ/day</strong> (${plan.maintenanceSource}), so aim for roughly <strong>${Math.round(plan.dailyTargetKj)} kJ/day</strong>.</p>`;
+    }
+  } else {
+    planHtml += `<p class="muted">Log at least ~10 days of food and weight entries, or enter your known maintenance level above, and this will turn into an actual kJ/day number.</p>`;
+  }
+  if(plan.unsafePace){
+    planHtml += `<div class="flag-item">⚠ That's faster than the general safe guideline of 0.5–1 kg/week. A longer timeframe would be gentler, or check with your GP first.</div>`;
+  }
+  if(plan.tooLow){
+    planHtml += `<div class="flag-item">⚠ That target is quite low — worth checking with your GP or a dietitian before aiming this low.</div>`;
+  }
+  planHtml += `<p class="source-note">General estimate only (rule-of-thumb energy density of fat loss), not personalised medical or dietetic advice — actual deficits needed vary by individual.</p>`;
+  planWrap.innerHTML = planHtml;
+}
+function renderWaterGoalCard(){
+  const goals = getGoals();
+  const input = document.getElementById('goal-water-target');
+  if(document.activeElement !== input) input.value = goals.waterTarget;
+  const today = todayStr();
+  const todayTotal = DB.get(KEYS.water).filter(w=>w.ts.slice(0,10)===today).reduce((s,w)=>s+w.ml,0);
+  const pct = Math.max(0, Math.min(100, (todayTotal/goals.waterTarget)*100));
+  document.getElementById('goal-water-progress').innerHTML = `
+    <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:var(--sky);"></div></div>
+    <div class="progress-labels"><span>${todayTotal} mL today</span><span>${goals.waterTarget} mL target</span></div>`;
+}
+function renderActivityGoalCard(){
+  const goals = getGoals();
+  const input = document.getElementById('goal-activity-target');
+  if(document.activeElement !== input) input.value = goals.activityWeeklyTarget;
+  const days7 = last7Days();
+  const weekActs = DB.get(KEYS.activity).filter(a=>days7.includes(a.ts.slice(0,10)));
+  const totalMin = weekActs.reduce((s,a)=>s+(a.duration||0),0);
+  const pct = Math.max(0, Math.min(100, (totalMin/goals.activityWeeklyTarget)*100));
+  const allActs = DB.get(KEYS.activity).slice().sort((a,b)=>new Date(b.ts)-new Date(a.ts));
+  let nudge = '';
+  if(!allActs.length){
+    nudge = '<p class="muted" style="margin-top:10px;">Log your first activity to start tracking toward this goal.</p>';
+  } else {
+    const daysSinceLast = Math.floor((new Date() - new Date(allActs[0].ts)) / 86400000);
+    const longGap = daysSinceLast >= 3;
+    const behindPace = totalMin < goals.activityWeeklyTarget * 0.5;
+    if(longGap || behindPace){
+      nudge = `<div class="flag-item">💪 ${longGap ? `No activity logged in ${daysSinceLast} day${daysSinceLast===1?'':'s'} — even a short walk counts.` : `Behind pace for this week's goal — small sessions add up.`}</div>`;
+    }
+  }
+  document.getElementById('goal-activity-progress').innerHTML = `
+    <div class="progress-track"><div class="progress-fill" style="width:${pct}%; background:var(--purple);"></div></div>
+    <div class="progress-labels"><span>${totalMin} min this week</span><span>${goals.activityWeeklyTarget} min target</span></div>
+    ${nudge}`;
+}
+function renderGoals(){
+  const goals = getGoals();
+  document.getElementById('goal-fast-toggle').checked = (goals.fastDays||[]).includes(todayStr());
+  renderWeightGoalCard();
+  renderWaterGoalCard();
+  renderActivityGoalCard();
+  const flags = computeGoalFlags();
+  document.getElementById('goal-flags').innerHTML = flags.length
+    ? flags.map(f=>`<div class="flag-item">⚠ ${f.text}</div>`).join('')
+    : '<p class="muted">Nothing flagged today.</p>';
+}
+
 /* ---------- helpers ---------- */
 function last7Days(){ const out=[]; for(let i=6;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); out.push(todayStr(d)); } return out; }
 function lastNDays(n){ const out=[]; for(let i=n-1;i>=0;i--){ const d=new Date(); d.setDate(d.getDate()-i); out.push(todayStr(d)); } return out; }
@@ -820,6 +1188,12 @@ function renderDashboard(){
   if(!loggedToday && hour>=9){
     banner.innerHTML = `<div class="banner"><div><strong>Nothing logged today yet</strong><div class="muted">A quick entry keeps your trends useful.</div></div><button class="btn" onclick="document.querySelector('[data-view=food]').click()">Log now</button></div>`;
   } else banner.innerHTML = '';
+
+  const goalFlags = computeGoalFlags();
+  const goalsBanner = document.getElementById('goals-banner');
+  goalsBanner.innerHTML = goalFlags.length
+    ? `<div class="banner"><div><strong>⚠ ${goalFlags.length} thing${goalFlags.length>1?'s':''} worth a look</strong><div class="muted">See your Goals tab for details.</div></div><button class="btn secondary" onclick="document.querySelector('[data-view=goals]').click()">View</button></div>`
+    : '';
 }
 
 /* ---------- today's food list: edit/delete ---------- */
