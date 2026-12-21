@@ -30,6 +30,7 @@ body{
 }
 .scroll-area{
   flex:1 1 auto; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;
+  overscroll-behavior-y:contain;
 }
 h1,h2,h3{font-weight:600; margin:0 0 8px;}
 a{color:var(--teal);}
@@ -368,19 +369,24 @@ function toast(msg){
 }
 
 /* ---------- nav ---------- */
+function showView(view){
+  const btn = document.querySelector('.tab-btn[data-view="'+view+'"]');
+  if(!btn) return;
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+  document.getElementById('view-'+view).classList.add('active');
+  if(view==='dashboard') renderDashboard();
+  if(view==='myfoods') renderMyFoods();
+  if(view==='weight') renderWeight();
+  if(view==='water') renderWater();
+  if(view==='activity') renderActivity();
+  if(view==='history') renderHistory();
+  try{ localStorage.setItem('ddt_last_view', view); }catch(e){}
+  document.querySelector('.scroll-area').scrollTop = 0;
+}
 document.querySelectorAll('.tab-btn').forEach(btn=>{
-  btn.addEventListener('click', ()=>{
-    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
-    btn.classList.add('active');
-    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
-    document.getElementById('view-'+btn.dataset.view).classList.add('active');
-    if(btn.dataset.view==='dashboard') renderDashboard();
-    if(btn.dataset.view==='myfoods') renderMyFoods();
-    if(btn.dataset.view==='weight') renderWeight();
-    if(btn.dataset.view==='water') renderWater();
-    if(btn.dataset.view==='activity') renderActivity();
-    if(btn.dataset.view==='history') renderHistory();
-  });
+  btn.addEventListener('click', ()=>showView(btn.dataset.view));
 });
 
 /* ---------- food panels (search/scan/manual) ---------- */
@@ -467,7 +473,7 @@ function renderOffHit(container, nutr, servingDefault=100){
   });
   container.appendChild(div);
 }
-document.getElementById('food-search-btn').addEventListener('click', async ()=>{
+async function runFoodSearch(){
   const term = document.getElementById('food-search-input').value.trim();
   const results = document.getElementById('food-search-results');
   if(!term) return;
@@ -475,10 +481,14 @@ document.getElementById('food-search-btn').addEventListener('click', async ()=>{
   try{
     const products = await offSearch(term);
     results.innerHTML = '';
-    if(!products.length){ results.innerHTML = '<p class="muted">No matches — try "Not found / manual".</p>'; return; }
+    if(!products.length){ results.innerHTML = '<p class="muted">No matches — try "Not found / manual" (good for homemade meals like a sandwich, which won\'t be a single packaged product anyway).</p>'; return; }
     products.forEach(p=>renderOffHit(results, nutrFromOFF(p)));
-  }catch(e){ results.innerHTML = '<p class="muted">Couldn\'t reach the food database right now. Check your connection, or use "Not found / manual".</p>'; }
-});
+  }catch(e){
+    results.innerHTML = '<p>Couldn\'t reach the food database right now — this is usually a brief connection hiccup.</p><button class="btn secondary block" id="search-retry-btn">Try again</button>';
+    document.getElementById('search-retry-btn').addEventListener('click', runFoodSearch);
+  }
+}
+document.getElementById('food-search-btn').addEventListener('click', runFoodSearch);
 
 /* ---------- barcode scanning ---------- */
 let qrScanner = null;
@@ -944,7 +954,9 @@ if('serviceWorker' in navigator){
 }
 
 /* ---------- init ---------- */
-renderDashboard();
+let lastView = 'dashboard';
+try{ lastView = localStorage.getItem('ddt_last_view') || 'dashboard'; }catch(e){}
+showView(lastView);
 </script>
 </body>
 </html>
