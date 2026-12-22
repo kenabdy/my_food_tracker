@@ -200,7 +200,12 @@ canvas{max-width:100%;}
 
     <div id="food-scan" class="food-panel" style="display:none;">
       <div class="scan-box"><div id="reader"></div></div>
-      <p class="muted">Hold the barcode flat and level inside the box — it doesn't need to fill it edge-to-edge, so for a small barcode stay back a little rather than zooming in close. Needs camera permission and only works once this page is hosted on its own https:// address (not inside Claude). Shiny foil or plastic wrappers can glare and cause a misread — try tilting the pack slightly to one side to kill the glare, or flattening a crinkled wrapper with your fingers first. If the image looks blurry up close, most phone cameras can't focus much nearer than about 8cm — move back until it sharpens.</p>
+      <div id="scan-zoom-row" class="row" style="display:none; gap:10px; align-items:center; margin:10px 0;">
+        <span class="muted">🔍</span>
+        <input type="range" id="scan-zoom" style="flex:1;" />
+        <span class="muted">Zoom</span>
+      </div>
+      <p class="muted">Hold the barcode flat and level inside the box — it doesn't need to fill it edge-to-edge, so for a small barcode stay back a little rather than zooming in close, and use the zoom slider above if your phone supports it. Needs camera permission and only works once this page is hosted on its own https:// address (not inside Claude). Shiny foil or plastic wrappers can glare and cause a misread — try tilting the pack slightly to one side to kill the glare, or flattening a crinkled wrapper with your fingers first. If the image looks blurry up close, most phone cameras can't focus much nearer than about 8cm — move back until it sharpens.</p>
       <div id="scan-result"></div>
     </div>
 
@@ -688,7 +693,26 @@ function startScanner(){
         resultDiv.scrollIntoView({behavior:'smooth', block:'end'});
       },
       ()=>{}
-    ).catch(()=>{
+    ).then(()=>{
+      try{
+        const caps = qrScanner.getRunningTrackCapabilities();
+        const zoomRow = document.getElementById('scan-zoom-row');
+        const zoomSlider = document.getElementById('scan-zoom');
+        if(caps && caps.zoom && caps.zoom.max > caps.zoom.min){
+          zoomSlider.min = caps.zoom.min;
+          zoomSlider.max = caps.zoom.max;
+          zoomSlider.step = caps.zoom.step || ((caps.zoom.max-caps.zoom.min)/20) || 0.1;
+          const settings = qrScanner.getRunningTrackSettings();
+          zoomSlider.value = (settings && settings.zoom) || caps.zoom.min;
+          zoomRow.style.display = 'flex';
+          zoomSlider.oninput = ()=>{
+            qrScanner.applyVideoConstraints({ advanced: [{ zoom: parseFloat(zoomSlider.value) }] }).catch(()=>{});
+          };
+        } else {
+          zoomRow.style.display = 'none';
+        }
+      }catch(e){ /* zoom control not supported on this device/browser — box stays hidden */ }
+    }).catch(()=>{
       resultDiv.innerHTML = '<p class="muted">Camera unavailable. This needs camera permission on a real https:// address (not the Claude preview).</p>';
     });
   }catch(e){
@@ -696,6 +720,7 @@ function startScanner(){
   }
 }
 function stopScanner(){
+  document.getElementById('scan-zoom-row').style.display = 'none';
   if(qrScanner){ qrScanner.stop().catch(()=>{}); qrScanner.clear().catch(()=>{}); qrScanner=null; }
 }
 
