@@ -648,9 +648,12 @@ function isValidGtinCheckDigit(code){
   return ((10 - (sum%10))%10) === check;
 }
 function resumeScanning(resultDiv){
+  // the camera is kept running the whole time (see startScanner) rather than
+  // paused/resumed, since resuming a paused camera stream is unreliable on
+  // some phones and can leave the preview blank — so this just clears the
+  // result and starts listening for decodes again
   scanLocked = false;
   resultDiv.innerHTML = '';
-  if(qrScanner){ try{ qrScanner.resume(); }catch(e){} }
 }
 function startScanner(){
   if(qrScanner) return;
@@ -671,7 +674,6 @@ function startScanner(){
         // onto wrong numbers
         if(/^\d{8}$|^\d{12,14}$/.test(code) && !isValidGtinCheckDigit(code)) return;
         scanLocked = true;
-        try{ qrScanner.pause(true); }catch(e){}
         resultDiv.innerHTML = '<p>Looking up '+code+'…</p>';
         try{
           const product = await offBarcode(code);
