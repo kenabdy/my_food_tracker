@@ -149,6 +149,23 @@ canvas{max-width:100%;}
       </div>
     </div>
 
+    <div class="card" id="dashboard-kj-target-card" style="display:none;">
+      <div class="section-title"><h3>Today vs your target</h3><span class="muted" id="kj-target-label"></span></div>
+      <div class="row space-between">
+        <div style="width:150px;"><canvas id="chart-kj-target"></canvas></div>
+        <div style="flex:1; padding-left:14px;">
+          <div class="muted">Eaten so far</div>
+          <div class="big-number" id="kj-target-eaten">0 kJ</div>
+          <div class="muted" style="margin-top:8px;" id="kj-target-remaining"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="dashboard-kj-target-empty" style="display:none;">
+      <div class="section-title"><h3>Today vs your target</h3></div>
+      <p class="muted">Set a weight goal or maintenance level on the Goals tab to see today's food plotted against your daily target.</p>
+      <button class="btn secondary block" data-goto="goals" data-goto-sub="weight">Set up my target</button>
+    </div>
+
     <div class="card">
       <div class="section-title"><h3>Today's food</h3><button class="btn secondary" data-goto="food">+ Add food</button></div>
       <div id="today-food-list" class="muted">Nothing logged yet.</div>
@@ -1103,15 +1120,17 @@ function renderWeightGoalCard(){
   const absWeekly = Math.abs(plan.weeklyChangeKg).toFixed(2);
   const absDeficit = Math.round(Math.abs(plan.dailyDeficitKj));
   const deficitWord = plan.dailyDeficitKj >= 0 ? 'deficit' : 'surplus';
-  let planHtml = `<h3>Your daily kilojoule target</h3>
-    <p>To ${direction} about ${absWeekly} kg/week and hit your target in ${goals.weightWeeks} weeks, you need a daily ${deficitWord} of roughly <strong>${absDeficit} kJ</strong> (using the commonly cited ~32,200 kJ per kg rule of thumb).</p>`;
-  if(plan.maintenance != null){
-    if(plan.dailyTargetKj <= 0){
-      planHtml += `<p>Your maintenance level looks like about <strong>${Math.round(plan.maintenance)} kJ/day</strong> (${plan.maintenanceSource}) — that's not enough to reach this pace safely at all, even eating nothing. This timeframe isn't achievable safely; try a longer one.</p>`;
-    } else {
-      planHtml += `<p>Your maintenance level looks like about <strong>${Math.round(plan.maintenance)} kJ/day</strong> (${plan.maintenanceSource}), so aim for roughly <strong>${Math.round(plan.dailyTargetKj)} kJ/day</strong>.</p>`;
-    }
+  let planHtml = `<h3>Your daily kilojoule target</h3>`;
+  if(plan.maintenance != null && plan.dailyTargetKj > 0){
+    planHtml += `<div class="big-number" style="margin:4px 0;">${Math.round(plan.dailyTargetKj).toLocaleString()} kJ/day</div>
+    <p class="muted">That's your target to ${direction} about ${absWeekly} kg/week over ${goals.weightWeeks} weeks — a daily ${deficitWord} of roughly ${absDeficit} kJ against a maintenance level of about ${Math.round(plan.maintenance)} kJ/day (${plan.maintenanceSource}).</p>`;
   } else {
+    planHtml += `<p>To ${direction} about ${absWeekly} kg/week and hit your target in ${goals.weightWeeks} weeks, you need a daily ${deficitWord} of roughly <strong>${absDeficit} kJ</strong> (using the commonly cited ~32,200 kJ per kg rule of thumb).</p>`;
+  }
+  if(plan.maintenance != null && plan.dailyTargetKj <= 0){
+    planHtml += `<p>Your maintenance level looks like about <strong>${Math.round(plan.maintenance)} kJ/day</strong> (${plan.maintenanceSource}) — that's not enough to reach this pace safely at all, even eating nothing. This timeframe isn't achievable safely; try a longer one.</p>`;
+  }
+  if(plan.maintenance == null){
     planHtml += `<p class="muted">Log at least ~10 days of food and weight entries, or enter your known maintenance level above, and this will turn into an actual kJ/day number.</p>`;
   }
   if(plan.unsafePace){
@@ -1195,7 +1214,48 @@ function chartOpts(unit){
 }
 
 /* ---------- Dashboard ---------- */
-let chartMacrosToday, chartKjWeek;
+let chartMacrosToday, chartKjWeek, chartKjTarget;
+function resolveDailyKjTarget(){
+  const plan = computeWeightPlan();
+  if(plan && plan.dailyTargetKj!=null && plan.dailyTargetKj>0){
+    return { target: plan.dailyTargetKj, label: 'Weight goal target' };
+  }
+  const goals = getGoals();
+  if(goals.maintenanceKj){
+    return { target: goals.maintenanceKj, label: 'Your maintenance level' };
+  }
+  return null;
+}
+function renderKjTargetCard(totalKj){
+  const resolved = resolveDailyKjTarget();
+  const card = document.getElementById('dashboard-kj-target-card');
+  const empty = document.getElementById('dashboard-kj-target-empty');
+  if(!resolved){
+    card.style.display = 'none';
+    empty.style.display = 'block';
+    return;
+  }
+  empty.style.display = 'none';
+  card.style.display = 'block';
+  const target = Math.round(resolved.target);
+  const eaten = Math.round(totalKj);
+  const remaining = target - eaten;
+  document.getElementById('kj-target-label').textContent = resolved.label;
+  document.getElementById('kj-target-eaten').textContent = eaten.toLocaleString()+' kJ';
+  document.getElementById('kj-target-remaining').innerHTML = remaining >= 0
+    ? `<strong>${remaining.toLocaleString()} kJ</strong> left today (target ${target.toLocaleString()} kJ)`
+    : `<strong style="color:#ff8a65;">${Math.abs(remaining).toLocaleString()} kJ over</strong> today's target of ${target.toLocaleString()} kJ`;
+  const ctx = document.getElementById('chart-kj-target');
+  if(chartKjTarget) chartKjTarget.destroy();
+  const eatenSlice = Math.min(eaten, target);
+  const overSlice = Math.max(0, eaten - target);
+  const remainingSlice = Math.max(0, target - eaten);
+  chartKjTarget = safeChart(ctx, {
+    type:'doughnut',
+    data:{ labels:['Eaten','Over','Remaining'], datasets:[{ data:[eatenSlice, overSlice, remainingSlice], backgroundColor:['#2bc4b4','#ff8a65','#2a3a37'], borderWidth:0 }] },
+    options:{ plugins:{ legend:{ display:false } }, cutout:'65%' }
+  });
+}
 function renderDashboard(){
   document.getElementById('today-date').textContent = new Date().toLocaleDateString('en-AU',{weekday:'long', day:'numeric', month:'long'});
   const food = DB.get(KEYS.food);
@@ -1224,6 +1284,8 @@ function renderDashboard(){
     data:{ labels:['Protein','Carbs','Fat'], datasets:[{ data:[totalP,totalC,totalF], backgroundColor:['#ff8a65','#ffcc66','#8aa6e0'], borderWidth:0 }] },
     options:{ plugins:{ legend:{ position:'bottom', labels:{ color:'#9fb3ac', boxWidth:10, font:{size:10} } } }, cutout:'65%' }
   });
+
+  renderKjTargetCard(totalKj);
 
   const days = last7Days();
   const dayTotals = days.map(d=>food.filter(f=>f.ts.slice(0,10)===d).reduce((s,f)=>s+f.kj,0));
