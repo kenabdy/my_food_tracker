@@ -656,7 +656,7 @@ function startScanner(){
     qrScanner = new Html5Qrcode('reader');
     qrScanner.start(
       { facingMode: 'environment' },
-      { fps: 15, qrbox: {width: 220, height: 80}, disableFlip: false,
+      { fps: 15, qrbox: (vw, vh)=>{ const w = Math.max(140, Math.min(vw*0.55, 220)); return {width: Math.round(w), height: Math.round(w*0.4)}; }, disableFlip: false,
         formatsToSupport: [Html5QrcodeSupportedFormats.EAN_13, Html5QrcodeSupportedFormats.EAN_8, Html5QrcodeSupportedFormats.UPC_A, Html5QrcodeSupportedFormats.UPC_E, Html5QrcodeSupportedFormats.CODE_128],
         experimentalFeatures: { useBarCodeDetectorIfSupported: true } },
       async (code)=>{
